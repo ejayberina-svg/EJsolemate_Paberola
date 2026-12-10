@@ -13,7 +13,7 @@ begin
  insert into public.carts(customer_id) values(v_customer) on conflict(customer_id) do update set updated_at=now() returning id into v_cart;
  insert into public.cart_items(cart_id,product_id,colorway_id,size_id,quantity)
  values(v_cart,p_product_id,p_colorway_id,p_size_id,p_quantity)
- on conflict(cart_id,product_id,colorway_id,size_id) do update set quantity=public.cart_items.quantity+excluded.quantity,updated_at=now()
+ on conflict(cart_id,product_id,colorway_id,size_id) do update set quantity=cart_items.quantity+excluded.quantity,updated_at=now()
  returning id into v_item;
  return v_item;
 end $$;
