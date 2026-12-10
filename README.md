@@ -7,12 +7,12 @@ A role-aware footwear operations and customer-store application for ORG-002. The
 - Supabase SSR cookie sessions using `@supabase/ssr` and request proxy session refresh with `auth.getClaims()`.
 - Server-side profile checks and role-gated application routes.
 - Five roles only: Organization Manager (ROL-002), Staff (ROL-003), Cashier (ROL-004), Supplier (ROL-005), Customer (ROL-006). No Super Admin role.
-- Public product catalog; private operations protected by PostgreSQL RLS.
-- Supabase tables for organization, branches, profiles, customers, products, inventory, purchase orders, orders, payments, carts, notifications, and audit logs.
-- Product image and private profile-avatar Storage buckets.
+- Public product catalog and role-specific dashboards/pages.
+- 24 application tables, all with RLS enabled, plus branch/role seed data and Storage buckets.
+- Security advisor check returned no security lints.
 
 ## Local setup
-1. Install Node.js 20.9+ (Node 22 or 26 recommended) and npm.
+1. Install Node.js 20.9+ (Node 22 recommended) and npm.
 2. Run `npm install`.
 3. Copy `.env.example` to `.env.local` and enter the Supabase URL and publishable key.
 4. Run `npm run dev` and open `http://localhost:3000`.
@@ -22,9 +22,12 @@ Never put a Supabase service-role or secret key in a `NEXT_PUBLIC_` variable or 
 ## Connected services
 - GitHub: `ejayberina-svg/EJsolemate_Paberola`
 - Supabase: `EJsolemate_Paberola` (`uqqawbwipqxjdtrrijmp`, ap-southeast-1)
-- Vercel: `ejsolematepaberola` (already linked to the GitHub repository)
+- Vercel: `ejsolematepaberola`, linked to the GitHub main branch.
 
-Supabase database migrations have been applied to the active project. Organization and branch records:
+## Supabase migration
+Run `supabase/migrations/20261210123057_paberola_schema_auth_rls.sql` in a fresh Supabase project to create the schema, role seed data, profile provisioning trigger, RLS policies, and Storage buckets. The live project has the same schema plus subsequent hardening and index migrations applied through the Supabase integration.
+
+Seeded organization and branches:
 - ORG-002 — PABEROLA Steps
 - BRN-004 — Steps Main Store, Lacson St., Bacolod City
 - BRN-005 — Steps Branch 2, Talisay City
@@ -34,13 +37,11 @@ New public registrations are assigned Customer (ROL-006) by a database trigger. 
 ## First Organization Manager
 No default manager account or password is created. Create the intended manager user through Supabase Auth using a verified email, then assign ROL-002 to that user's `profiles` row through the Supabase SQL editor as a trusted project administrator. Never share passwords or service-role keys in source control.
 
-The restricted manager access function only changes role, branch, and account status; it does not expose employee identity-field editing.
-
 ## Environment variables
 - `NEXT_PUBLIC_SUPABASE_URL` — project API URL.
 - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` — public publishable key.
 
-These variables have been added to the linked Vercel project for Development, Preview, and Production. Payment-provider secrets are not configured; payment processing must remain clearly marked unavailable/demo until provider credentials and webhook verification are set up.
+These variables have been added to the linked Vercel project for Development, Preview, and Production. Production deployments are public; preview deployments remain protected. Payment-provider secrets are not configured, so live payment processing is not enabled.
 
 ## Access policy summary
 - Organization Manager: organization-wide dashboards, catalog, inventory, suppliers, purchase orders, users, payment logs, reports; no POS and no direct online-order fulfillment.
@@ -52,4 +53,4 @@ These variables have been added to the linked Vercel project for Development, Pr
 Database RLS is the security boundary; hiding a navigation link is not authorization.
 
 ## Implementation status
-This is an initial foundation, not a claim that every workflow is complete. POS posting, atomic stock operations, full CRUD forms, payment webhook verification, complete supplier delivery actions, email delivery settings, and end-to-end role tests remain to be implemented and verified before live store operations.
+The authentication and protected-route foundation is deployed. POS posting, atomic inventory adjustments, online checkout, full CRUD forms, payment webhook verification, supplier delivery actions, email redirect allow-list setup, and end-to-end tests with real accounts remain before live store operations. The POS page intentionally does not record demo sales as real revenue.
