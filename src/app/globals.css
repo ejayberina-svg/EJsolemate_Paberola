@@ -22,3 +22,9 @@
 .shop-add button{grid-column:1/-1}
 .shop-footer{padding:40px 0 10px;text-align:center;color:var(--muted);font-size:12px}
 @media(max-width:650px){.shop-page{padding:0 16px 28px}.shop-hero{padding:38px 0 24px}.shop-add{grid-template-columns:1fr}.shop-add .field:last-of-type{grid-column:auto}}
+
+.pos-layout{display:grid;grid-template-columns:minmax(280px,.8fr) minmax(0,1.2fr);gap:16px;align-items:start}
+.pos-summary{display:grid;gap:10px;padding:16px 0;border-top:1px solid var(--line);margin-top:14px}
+.pos-summary>div{display:flex;justify-content:space-between;gap:12px}
+.pos-summary strong{font-size:18px}
+@media(max-width:900px){.pos-layout{grid-template-columns:1fr}}
