@@ -104,22 +104,23 @@ export default async function UsersPage() {
                       <td>{user.branch_name || 'Organization-wide'}</td>
                       <td><span className="badge">{user.status}</span></td>
                       <td>
-                        <form action={updateUserAccess} style={{display:'grid',gridTemplateColumns:'minmax(130px,1fr) minmax(120px,1fr) minmax(110px,auto) auto',gap:6,minWidth:480}}>
-                          <input type="hidden" name="user_id" value={user.user_id}/>
-                          <select name="role_id" defaultValue={user.role_id} aria-label="Role" disabled={isSelf}>
-                            {roleOptions.map(([id,label]) => <option key={id} value={id}>{label}</option>)}
-                          </select>
-                          <select name="branch_id" defaultValue={user.branch_id || ''} aria-label="Branch">
-                            <option value="">No branch</option>
-                            <option value="BRN-004">Steps Main Store</option>
-                            <option value="BRN-005">Steps Branch 2</option>
-                          </select>
-                          <select name="status" defaultValue={user.status} aria-label="Status" disabled={isSelf}>
-                            <option value="active">Active</option><option value="inactive">Inactive</option><option value="suspended">Suspended</option>
-                          </select>
-                          <button className="btn" type="submit">Save</button>
-                        </form>
-                        {isSelf && <div className="small muted">Your own Manager role and status are locked.</div>}
+                        {isSelf ? <span className="small muted">Your own Manager access is locked.</span> : (
+                          <form action={updateUserAccess} style={{display:'grid',gridTemplateColumns:'minmax(130px,1fr) minmax(120px,1fr) minmax(110px,auto) auto',gap:6,minWidth:480}}>
+                            <input type="hidden" name="user_id" value={user.user_id}/>
+                            <select name="role_id" defaultValue={user.role_id} aria-label="Role">
+                              {roleOptions.map(([id,label]) => <option key={id} value={id}>{label}</option>)}
+                            </select>
+                            <select name="branch_id" defaultValue={user.branch_id || ''} aria-label="Branch">
+                              <option value="">No branch</option>
+                              <option value="BRN-004">Steps Main Store</option>
+                              <option value="BRN-005">Steps Branch 2</option>
+                            </select>
+                            <select name="status" defaultValue={user.status} aria-label="Status">
+                              <option value="active">Active</option><option value="inactive">Inactive</option><option value="suspended">Suspended</option>
+                            </select>
+                            <button className="btn" type="submit">Save</button>
+                          </form>
+                        )}
                       </td>
                     </tr>
                   );
