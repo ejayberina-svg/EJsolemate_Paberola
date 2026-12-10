@@ -1,1 +1,11 @@
-import {requireRoles} from '@/lib/auth';import {ROLE} from '@/lib/roles';export default async function PosPage(){await requireRoles([ROLE.CASHIER]);return <><div className="page-head"><div><h1>POS Terminal</h1><p className="muted">Cashier-only physical store checkout.</p></div></div><div className="panel">POS route is protected. Transaction posting remains disabled until atomic stock-decrement and receipt processing is implemented and verified; no demo transaction is recorded as real revenue.</div></>;}
+import {requireRoles} from '@/lib/auth';
+import {ROLE} from '@/lib/roles';
+import {createClient} from '@/lib/supabase/server';
+import PosTerminal from './pos-terminal';
+export const dynamic='force-dynamic';
+export default async function PosPage(){
+ const {profile}=await requireRoles([ROLE.CASHIER]);const db=await createClient();
+ const {data,error}=await db.from('inventory').select('branch_id,product_id,colorway_id,size_id,quantity,products(name,retail_price,status),product_sizes(size_label),product_colorways(color_name)').eq('branch_id',profile.branch_id||'').gt('quantity',0).order('updated_at',{ascending:false}).limit(500);
+ const variants=(data||[]).filter((r:any)=>r.products?.status==='active').map((r:any)=>({key:r.product_id+'|'+r.colorway_id+'|'+r.size_id,product_id:r.product_id,colorway_id:r.colorway_id,size_id:r.size_id,name:r.products?.name||r.product_id,color:r.product_colorways?.color_name||'—',size:r.product_sizes?.size_label||'—',price:Number(r.products?.retail_price||0),stock:Number(r.quantity)}));
+ return <><div className="page-head"><div><h1>POS Terminal</h1><p className="muted">Cash sales for your assigned branch · {profile.branch_id}</p></div><span className="badge">Cashier only</span></div>{error?<p className="error">{error.message}</p>:<PosTerminal variants={variants}/>}</>;
+}
