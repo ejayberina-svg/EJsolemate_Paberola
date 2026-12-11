@@ -55,7 +55,6 @@ export default function ShopProductCard({product,colorways,images,sizes,isCustom
       {displayedImage
         ? <img key={displayedImage.url} src={displayedImage.url} alt={displayedImage.alt_text||product.name}/>
         : <span>{product.brand.slice(0,1)}</span>}
-      {hovered&&!selectedColorway&&slideshowImages.length>1&&<span className="shop-photo-hint">Colorway preview</span>}
     </div>
     <div className="shop-card-body">
       <p className="small muted">{product.brand} · {product.category}</p>
