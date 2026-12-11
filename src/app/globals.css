@@ -41,3 +41,7 @@
 .shop-photo img{transition:opacity .2s ease}
 .shop-photo-hint{position:absolute;right:10px;bottom:10px;background:#0f172acc;color:#fff;border-radius:99px;padding:5px 9px;font-size:10px;font-weight:700;letter-spacing:.02em}
 @media(prefers-reduced-motion:reduce){.shop-photo img{transition:none}}
+
+/* Secondary direct-checkout action on customer product cards */
+.shop-add .shop-buy-now{margin-top:8px;background:#fff;color:var(--blue);border:1px solid var(--blue)}
+.shop-add .shop-buy-now:hover{background:#eff6ff}
