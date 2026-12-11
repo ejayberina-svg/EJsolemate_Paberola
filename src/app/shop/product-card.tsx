@@ -1,5 +1,6 @@
 "use client";
 
+import type {CSSProperties} from "react";
 import {useEffect, useMemo, useState} from "react";
 
 type Colorway = {id:string;color_name:string;color_hex:string|null};
@@ -64,7 +65,7 @@ export default function ShopProductCard({product,colorways,images,sizes,isCustom
       {colorways.length>0&&<div className="shop-colorways">
         <div className="shop-colorway-label"><span>Colorway</span><strong>{colorways.find(c=>c.id===activeColorway)?.color_name}</strong></div>
         <div className="shop-swatches" role="group" aria-label={"Choose colorway for "+product.name}>
-          {colorways.map(c=><button key={c.id} type="button" className={"shop-swatch"+(activeColorway===c.id?" is-selected":"")} style={{"--swatch-color":c.color_hex||"#d1d5db"} as React.CSSProperties} title={c.color_name} aria-label={"Select "+c.color_name} aria-pressed={activeColorway===c.id} onClick={()=>selectColorway(c.id)}/>)}
+          {colorways.map(c=><button key={c.id} type="button" className={"shop-swatch"+(activeColorway===c.id?" is-selected":"")} style={{"--swatch-color":c.color_hex||"#d1d5db"} as CSSProperties} title={c.color_name} aria-label={"Select "+c.color_name} aria-pressed={activeColorway===c.id} onClick={()=>selectColorway(c.id)}/>)}
         </div>
       </div>}
       {isCustomer
