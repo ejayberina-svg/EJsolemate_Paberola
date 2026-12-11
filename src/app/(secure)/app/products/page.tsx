@@ -133,10 +133,37 @@ export default async function ProductsPage(){
  <td>{imgMap.has(p.id)?<img src={imgMap.get(p.id)} alt={p.name} width="52" height="52" style={{objectFit:'cover',borderRadius:8}}/>:'—'}</td>
  <td><strong>{p.name}</strong><div className="small muted">{p.id}</div><div className="small muted">{p.description||''}</div></td>
  <td>{p.brand}<div className="small muted">{p.category}</div></td>
- <td><div style={{display:'grid',gap:12,minWidth:230}}>{(colorMap.get(p.id)||[]).map(c=><div key={c.id} style={{display:'grid',gridTemplateColumns:'minmax(90px,1fr) auto',gap:8,alignItems:'center',borderBottom:'1px solid var(--line)',paddingBottom:8}}>
- <div><strong>{c.color_name}</strong><div style={{display:'flex',gap:5,flexWrap:'wrap',marginTop:5}}>{(images||[]).filter(x=>x.colorway_id===c.id).map(x=><div key={x.id} style={{display:'grid',gap:5,justifyItems:'start'}}><img src={publicUrl(x.storage_path)} alt={c.color_name} width="72" height="72" style={{objectFit:'cover',borderRadius:6}}/><form action={replaceColorwayImage} encType="multipart/form-data" style={{display:'grid',gap:4}}><input type="hidden" name="image_id" value={x.id}/><input type="hidden" name="product_id" value={p.id}/><input type="hidden" name="colorway_id" value={c.id}/><input type="hidden" name="color_name" value={c.color_name}/><input name="image" type="file" accept="image/png,image/jpeg,image/webp" required style={{maxWidth:170}}/><button className="btn" type="submit">Replace</button></form><form action={removeColorwayImage}><input type="hidden" name="image_id" value={x.id}/><input type="hidden" name="product_id" value={p.id}/><input type="hidden" name="colorway_id" value={c.id}/><button className="btn" type="submit">Remove</button></form></div>)}{!colorImageMap.has(c.id)&&<span className="small muted">No photo yet</span>}</div></div>
- <form action={uploadColorwayImage} encType="multipart/form-data" style={{display:'grid',gap:5}}><input type="hidden" name="product_id" value={p.id}/><input type="hidden" name="colorway_id" value={c.id}/><input type="hidden" name="color_name" value={c.color_name}/><input name="image" type="file" accept="image/png,image/jpeg,image/webp" required style={{maxWidth:190}}/><button className="btn" type="submit">Upload photo</button></form>
- </div>)}</div><span className="small muted">{(colorMap.get(p.id)||[]).length} colorways</span></td>
+ <td>
+ <div style={{display:'grid',gap:10,minWidth:250,maxWidth:360}}>
+ {(colorMap.get(p.id)||[]).map(c=>{
+  const colorImages=(images||[]).filter(x=>x.colorway_id===c.id);
+  return <div key={c.id} style={{border:'1px solid var(--line)',borderRadius:10,padding:10,display:'grid',gridTemplateColumns:'minmax(0,1fr) auto',gap:12,alignItems:'center'}}>
+   <div style={{minWidth:0}}>
+    <strong>{c.color_name}</strong>
+    {colorImages.length>0?<div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:8}}>{colorImages.map(x=><img key={x.id} src={publicUrl(x.storage_path)} alt={c.color_name} width="76" height="76" style={{objectFit:'cover',borderRadius:8,border:'1px solid var(--line)'}}/>)}</div>:<div className="small muted" style={{marginTop:5}}>No photo uploaded</div>}
+   </div>
+   {colorImages.length>0?<div style={{display:'grid',gap:6,minWidth:150}}>
+    {colorImages.map(x=><div key={x.id} style={{display:'grid',gap:6}}>
+     <form action={replaceColorwayImage} encType="multipart/form-data" style={{display:'grid',gap:6}}>
+      <input type="hidden" name="image_id" value={x.id}/><input type="hidden" name="product_id" value={p.id}/><input type="hidden" name="colorway_id" value={c.id}/><input type="hidden" name="color_name" value={c.color_name}/>
+      <input name="image" type="file" accept="image/png,image/jpeg,image/webp" required style={{width:'100%',fontSize:11}}/>
+      <button type="submit" style={{border:'1px solid var(--line)',background:'transparent',borderRadius:8,padding:'8px 12px',fontWeight:600,cursor:'pointer'}}>Replace</button>
+     </form>
+     <form action={removeColorwayImage}>
+      <input type="hidden" name="image_id" value={x.id}/><input type="hidden" name="product_id" value={p.id}/><input type="hidden" name="colorway_id" value={c.id}/>
+      <button type="submit" style={{width:'100%',border:'1px solid #fecaca',background:'transparent',color:'#dc2626',borderRadius:8,padding:'8px 12px',fontWeight:600,cursor:'pointer'}}>Delete</button>
+     </form>
+    </div>)}
+   </div>:<form action={uploadColorwayImage} encType="multipart/form-data" style={{display:'grid',gap:6,minWidth:150}}>
+    <input type="hidden" name="product_id" value={p.id}/><input type="hidden" name="colorway_id" value={c.id}/><input type="hidden" name="color_name" value={c.color_name}/>
+    <input name="image" type="file" accept="image/png,image/jpeg,image/webp" required style={{width:'100%',fontSize:11}}/>
+    <button type="submit" style={{border:'1px solid var(--line)',background:'transparent',borderRadius:8,padding:'8px 12px',fontWeight:600,cursor:'pointer'}}>Upload</button>
+   </form>}
+  </div>;
+ })}
+ </div>
+ <span className="small muted">{(colorMap.get(p.id)||[]).length} colorways</span>
+ </td>
  <td>{p.gender}</td>
  {manager&&<><td>₱{Number(p.cost_price).toLocaleString('en-PH',{minimumFractionDigits:2})}</td><td>₱{Number(p.retail_price).toLocaleString('en-PH',{minimumFractionDigits:2})}</td><td><span className="badge">{p.status}</span></td><td><form action={setStatus} style={{display:'flex',gap:5}}><input type="hidden" name="id" value={p.id}/><select name="status" defaultValue={p.status}><option value="active">Active</option><option value="inactive">Inactive</option></select><button className="btn" type="submit">Save</button></form></td></>}
  </tr>)}</tbody></table></div>}
