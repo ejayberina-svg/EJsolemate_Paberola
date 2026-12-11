@@ -25,7 +25,8 @@ export default function ShopProductCard({product,colorways,images,sizes,isCustom
   const orderedImages=useMemo(()=>[...images].sort((a,b)=>Number(b.is_primary)-Number(a.is_primary)||a.sort_order-b.sort_order),[images]);
   const primaryByColorway=useMemo(()=>colorways.map(c=>{
     const matching=orderedImages.filter(im=>im.colorway_id===c.id);
-    return matching.find(im=>im.is_primary)??matching[0]??null;
+    const generic=orderedImages.filter(im=>im.colorway_id===null);
+    return matching.find(im=>im.is_primary)??matching[0]??generic.find(im=>im.is_primary)??generic[0]??null;
   }),[colorways,orderedImages]);
   const activeImages=useMemo(()=>orderedImages.filter(im=>im.colorway_id===activeColorway),[orderedImages,activeColorway]);
   const activePrimary=activeImages.find(im=>im.is_primary)??activeImages[0]??null;
