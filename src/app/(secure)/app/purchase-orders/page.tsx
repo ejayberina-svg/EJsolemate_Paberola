@@ -10,10 +10,20 @@ async function createPO(formData:FormData){
 }
 async function sendPO(formData:FormData){
  'use server';const {profile}=await requireRoles([ROLE.MANAGER]);const id=String(formData.get('id')||'');const db=await createClient();
- const {data,error}=await db.from('purchase_orders').update({status:'sent',updated_at:new Date().toISOString()}).eq('id',id).eq('status','draft').select('id,po_number').maybeSingle();
+ const {data,error}=await db.from('purchase_orders').update({status:'pending',updated_at:new Date().toISOString()}).eq('id',id).eq('status','draft').select('id,po_number').maybeSingle();
  if(error)throw new Error(error.message);if(!data)throw new Error('This purchase order is no longer in Draft status.');
- await db.from('audit_logs').insert({org_id:profile.org_id,actor_id:profile.user_id,action:'purchase_order_sent',entity_type:'purchase_order',entity_id:id,details:{po_number:data.po_number}});
+ await db.from('audit_logs').insert({org_id:profile.org_id,actor_id:profile.user_id,action:'purchase_order_submitted',entity_type:'purchase_order',entity_id:id,details:{po_number:data.po_number}});
  revalidatePath('/app/purchase-orders');
+}
+async function approvePO(formData:FormData){
+ 'use server';await requireRoles([ROLE.MANAGER]);const id=String(formData.get('id')||'');const db=await createClient();
+ const {error}=await db.from('purchase_orders').update({status:'approved',updated_at:new Date().toISOString()}).eq('id',id).eq('status','pending');
+ if(error)throw new Error(error.message);revalidatePath('/app/purchase-orders');
+}
+async function orderPO(formData:FormData){
+ 'use server';await requireRoles([ROLE.MANAGER]);const id=String(formData.get('id')||'');const db=await createClient();
+ const {error}=await db.from('purchase_orders').update({status:'ordered',updated_at:new Date().toISOString()}).eq('id',id).eq('status','approved');
+ if(error)throw new Error(error.message);revalidatePath('/app/purchase-orders');
 }
 async function supplierUpdate(formData:FormData){
  'use server';await requireRoles([ROLE.SUPPLIER]);const id=String(formData.get('id')||''),status=String(formData.get('status')||'');
@@ -48,10 +58,11 @@ export default async function PurchaseOrdersPage(){
  <label className="field" style={{gridColumn:'1/-1'}}>Notes<input name="notes" placeholder="Supplier instructions or delivery notes"/></label>
  <div style={{gridColumn:'1/-1'}}><button className="btn" type="submit" disabled={!suppliers?.length||!products?.length||!sizes?.length||!colors?.length}>Create draft purchase order</button></div></form></section>}
  <section className="panel"><h2>Purchase order register</h2>{error?<p className="error">{error.message}</p>:!orders?.length?<div className="empty">No purchase orders found for this account.</div>:<div className="table-wrap"><table><thead><tr><th>PO number</th><th>Supplier</th><th>Branch</th><th>Ordered variant</th><th>Qty</th><th>Received</th><th>Expected</th><th>Status</th><th>Action</th></tr></thead><tbody>{orders.map((p:any)=>{const item=p.purchase_order_items?.[0];return <tr key={p.id}><td><strong>{p.po_number}</strong></td><td>{p.suppliers?.supplier_name||'—'}</td><td>{p.branch_id}</td><td>{item?.products?.name||item?.product_id||'—'}<div className="small muted">{item?.product_colorways?.color_name||''} · {item?.product_sizes?.size_label||''}</div></td><td>{item?.quantity_ordered??'—'}</td><td>{item?.quantity_received??0}</td><td>{p.expected_at?new Date(p.expected_at).toLocaleDateString('en-PH'):'—'}</td><td><span className="badge">{p.status}</span></td><td>
- {manager&&p.status==='draft'&&<form action={sendPO}><input type="hidden" name="id" value={p.id}/><button className="btn" type="submit">Send to supplier</button></form>}
- {supplier&&p.status==='sent'&&<form action={supplierUpdate}><input type="hidden" name="id" value={p.id}/><input type="hidden" name="status" value="acknowledged"/><button className="btn" type="submit">Acknowledge</button></form>}
- {supplier&&p.status==='acknowledged'&&<form action={supplierUpdate}><input type="hidden" name="id" value={p.id}/><input type="hidden" name="status" value="in_transit"/><button className="btn" type="submit">Mark in transit</button></form>}
- {(manager||staff)&&['sent','acknowledged','in_transit','partially_received'].includes(p.status)&&<form action={receivePO}><input type="hidden" name="id" value={p.id}/><button className="btn" type="submit">Receive &amp; add stock</button></form>}
+ {manager&&p.status==='draft'&&<form action={sendPO}><input type="hidden" name="id" value={p.id}/><button className="btn" type="submit">Submit PO</button></form>}
+ {manager&&p.status==='pending'&&<form action={approvePO}><input type="hidden" name="id" value={p.id}/><button className="btn" type="submit">Approve</button></form>}
+ {manager&&p.status==='approved'&&<form action={orderPO}><input type="hidden" name="id" value={p.id}/><button className="btn" type="submit">Mark Ordered</button></form>}
+ {supplier&&p.status==='ordered'&&<form action={supplierUpdate}><input type="hidden" name="id" value={p.id}/><input type="hidden" name="status" value="received"/><button className="btn" type="submit">Mark Received</button></form>}
+ {(manager||staff)&&['ordered','received'].includes(p.status)&&<form action={receivePO}><input type="hidden" name="id" value={p.id}/><button className="btn" type="submit">Receive &amp; add stock</button></form>}
  </td></tr>})}</tbody></table></div>}</section>
  </>;
 }
