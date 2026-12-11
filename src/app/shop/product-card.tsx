@@ -74,7 +74,8 @@ export default function ShopProductCard({product,colorways,images,sizes,isCustom
             <input type="hidden" name="colorway_id" value={activeColorway??""}/>
             <label className="field">Size<select name="size_id" required defaultValue={sizes[0]?.id||""}>{sizes.map(s=><option key={s.id} value={s.id}>{s.size_label}</option>)}</select></label>
             <label className="field">Qty<input name="quantity" type="number" min="1" max="20" defaultValue="1"/></label>
-            <button className="btn block" type="submit" disabled={!sizes.length||!activeColorway}>Add to cart</button>
+            <button className="btn block" type="submit" name="intent" value="add_to_cart" disabled={!sizes.length||!activeColorway}>Add to cart</button>
+            <button className="btn block shop-buy-now" type="submit" name="intent" value="buy_now" disabled={!sizes.length||!activeColorway}>Buy now</button>
           </form>
         : <a className="btn block" href="/login">{signedIn?"Sign in as a customer":"Sign in to shop"}</a>}
     </div>
