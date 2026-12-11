@@ -32,7 +32,7 @@ async function updateUserAccess(formData: FormData) {
   const status = String(formData.get('status') || '');
 
   if (!userId || !roleOptions.some(([id]) => id === roleId)) throw new Error('Choose a valid user and role.');
-  if (!['active', 'inactive', 'suspended'].includes(status)) throw new Error('Choose a valid account status.');
+  if (!['active', 'inactive'].includes(status)) throw new Error('Choose a valid account status.');
   if (userId === profile.user_id && (roleId !== ROLE.MANAGER || status !== 'active')) {
     throw new Error('You cannot remove your own Manager access or deactivate your current account.');
   }
@@ -54,6 +54,8 @@ export default async function UsersPage() {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc('manager_user_directory');
   const users = (data || []) as DirectoryUser[];
+  const { data: profileCodes } = await supabase.from('profiles').select('user_id,user_code');
+  const userCodeById = new Map((profileCodes || []).map((item) => [item.user_id, item.user_code]));
   const counts = roleOptions.map(([id, label]) => ({
     id, label, count: users.filter((user) => user.role_id === id).length,
   }));
@@ -92,13 +94,13 @@ export default async function UsersPage() {
         ) : (
           <div className="table-wrap">
             <table>
-              <thead><tr><th>User</th><th>Email</th><th>Current role</th><th>Branch</th><th>Status</th><th>Update access</th></tr></thead>
+              <thead><tr><th>User ID</th><th>User</th><th>Email</th><th>Current role</th><th>Branch</th><th>Status</th><th>Update access</th></tr></thead>
               <tbody>
                 {users.map((user) => {
                   const isSelf = user.user_id === profile.user_id;
                   return (
                     <tr key={user.user_id}>
-                      <td><strong>{user.full_name || 'Unnamed user'}</strong><div className="muted small">{user.user_id.slice(0, 8)}…</div></td>
+                      <td><strong>{userCodeById.get(user.user_id) || '—'}</strong></td><td>{user.full_name || 'Unnamed user'}</td>
                       <td>{user.email}</td>
                       <td>{user.role_name}</td>
                       <td>{user.branch_name || 'Organization-wide'}</td>
@@ -116,7 +118,7 @@ export default async function UsersPage() {
                               <option value="BRN-005">Steps Branch 2</option>
                             </select>
                             <select name="status" defaultValue={user.status} aria-label="Status">
-                              <option value="active">Active</option><option value="inactive">Inactive</option><option value="suspended">Suspended</option>
+                              <option value="active">Active</option><option value="inactive">Inactive</option>
                             </select>
                             <button className="btn" type="submit">Save</button>
                           </form>
