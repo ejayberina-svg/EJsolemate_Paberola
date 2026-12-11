@@ -1,3 +1,4 @@
+
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
 import {revalidatePath} from 'next/cache';
@@ -15,7 +16,17 @@ async function addToCart(formData:FormData){
  const intent=String(formData.get('intent')||'add_to_cart');
  redirect(intent==='buy_now'?'/app/checkout':'/app/cart');
 }
+
+async function signOut(){
+ 'use server';
+ const db=await createClient();
+ await db.auth.signOut();
+ revalidatePath('/shop');
+ redirect('/shop');
+}
+
 export const dynamic='force-dynamic';
+
 export default async function ShopPage(){
  const db=await createClient();
  const [{data:products,error},{data:sizes},{data:colors},{data:images},{data:{user}}]=await Promise.all([
@@ -28,7 +39,19 @@ export default async function ShopPage(){
  const {data:account}=user?await db.from('profiles').select('role_id').eq('user_id',user.id).maybeSingle():{data:null};
  const isCustomer=account?.role_id==='ROL-006';
  const imageRows=(images||[]).map(im=>({...im,url:db.storage.from('product-images').getPublicUrl(im.storage_path).data.publicUrl}));
- return <main className="shop-page"><header className="shop-header"><div className="brand">EJ<span>solemate</span></div><nav><Link href="/login">Sign in</Link><Link className="btn" href={user?'/app/cart':'/login'}>My Cart</Link></nav></header>
+
+ return <main className="shop-page"><header className="shop-header"><div className="brand">EJ<span>solemate</span></div><nav>
+  {user?(
+   <form action={signOut} style={{display:'inline'}}>
+    <button type="submit" style={{background:'none',border:0,padding:0,margin:0,font:'inherit',color:'inherit',cursor:'pointer',textDecoration:'inherit'}}>
+     Sign out
+    </button>
+   </form>
+  ):(
+   <Link href="/login">Sign in</Link>
+  )}
+  <Link className="btn" href={user?(isCustomer?'/app/cart':'/app'):'/login'}>{user&&!isCustomer?'Dashboard':'My Cart'}</Link>
+ </nav></header>
  <section className="shop-hero"><p className="small">PABEROLA STEPS · FOOTWEAR</p><h1>Find your next pair.</h1><p>Everyday comfort. Store-ready style. Explore the footwear catalog.</p></section>
  {error?<p className="error">{error.message}</p>:!products?.length?<div className="empty">The catalog is being prepared. Please check back soon.</div>:<section className="shop-grid">{products.map(p=>{
   const ps=(sizes||[]).filter(s=>s.product_id===p.id);
