@@ -18,7 +18,7 @@ export default async function CartPage(){
  const {profile}=await requireRoles([ROLE.CUSTOMER]);const db=await createClient();
  const {data:customer}=await db.from('customers').select('id').eq('user_id',profile.user_id).maybeSingle();
  const {data:cart}=customer?await db.from('carts').select('id').eq('customer_id',customer.id).maybeSingle():{data:null};
- const {data:items,error}=cart?await db.from('cart_items').select('id,quantity,products(id,name,brand,retail_price,status),product_sizes(size_label),product_colorways(color_name)').eq('cart_id',cart.id).order('created_at',{ascending:false}):{data:[],error:null};
+ const {data:items,error}=cart?await db.from('cart_items').select('id,quantity,products(id,name,brand,retail_price,status),product_sizes(size_label),product_colorways(color_name)').eq('cart_id',cart.id).eq('is_active',true).is('deleted_at',null).order('created_at',{ascending:false}):{data:[],error:null};
  const total=(items||[]).reduce((sum:any,item:any)=>sum+Number(item.products?.retail_price||0)*Number(item.quantity),0);
  return <><div className="page-head"><div><h1>Shopping Cart</h1><p className="muted">Review selected footwear models, sizes, colorways, and quantities.</p></div><span className="badge">{items?.length||0} line items</span></div>
  {error?<p className="error">{error.message}</p>:!items?.length?<section className="panel"><div className="empty">Your cart is empty. <a className="link" href="/shop">Browse the footwear catalog.</a></div></section>:<>
