@@ -11,7 +11,9 @@ async function addToCart(formData:FormData){
  const product=String(formData.get('product_id')||''),size=String(formData.get('size_id')||''),color=String(formData.get('colorway_id')||''),quantity=Number(formData.get('quantity')||1);
  if(!product||!size||!color||!Number.isInteger(quantity)||quantity<1||quantity>20)throw new Error('Choose a valid size, colorway, and quantity.');
  const db=await createClient();const {error}=await db.rpc('customer_add_to_cart',{p_product_id:product,p_size_id:size,p_colorway_id:color,p_quantity:quantity});
- if(error)throw new Error(error.message);revalidatePath('/app/cart');redirect('/app/cart');
+ if(error)throw new Error(error.message);revalidatePath('/app/cart');
+ const intent=String(formData.get('intent')||'add_to_cart');
+ redirect(intent==='buy_now'?'/app/checkout':'/app/cart');
 }
 export const dynamic='force-dynamic';
 export default async function ShopPage(){
