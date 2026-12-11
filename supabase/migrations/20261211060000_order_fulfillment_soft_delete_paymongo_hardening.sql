@@ -36,7 +36,6 @@ alter table public.cart_items add column if not exists deleted_at timestamptz;
 alter table public.cart_items add column if not exists is_active boolean not null default true;
 update public.cart_items set is_active = false, deleted_at = coalesce(deleted_at, now()) where deleted_at is not null;
 
-drop index if exists public.cart_items_cart_id_product_id_colorway_id_size_id_key;
 alter table public.cart_items drop constraint if exists cart_items_cart_id_product_id_colorway_id_size_id_key;
 create unique index if not exists cart_items_active_variant_uidx
   on public.cart_items(cart_id, product_id, colorway_id, size_id)
