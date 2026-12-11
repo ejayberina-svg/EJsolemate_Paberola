@@ -44,13 +44,13 @@ async function setStatus(formData:FormData){
 }
 export const dynamic='force-dynamic';
 export default async function ProductsPage(){
- const {profile}=await requireRoles([ROLE.MANAGER,ROLE.STAFF]);const db=await createClient();
+ const {profile}=await requireRoles([ROLE.MANAGER]);const db=await createClient();
  const [{data,error},{data:images},{data:colorways}]=await Promise.all([db.from('products').select('id,name,brand,category,gender,description,cost_price,retail_price,status,created_at').order('created_at',{ascending:false}).limit(200),db.from('product_images').select('product_id,storage_path,is_primary').order('is_primary',{ascending:false}),db.from('product_colorways').select('product_id,color_name').order('color_name')]);
  const imgMap=new Map<string,string>();for(const x of images||[])if(!imgMap.has(x.product_id))imgMap.set(x.product_id,db.storage.from('product-images').getPublicUrl(x.storage_path).data.publicUrl);
  const colorMap=new Map<string,string[]>();for(const c of colorways||[]){const list=colorMap.get(c.product_id)||[];list.push(c.color_name);colorMap.set(c.product_id,list);}
  const manager=profile.role_id===ROLE.MANAGER;
  return <>
- <div className="page-head"><div><h1>Product Catalog</h1><p className="muted">Footwear models, pricing, sizes, colorways, and catalog visibility.</p></div><span className="badge">{manager?'Manager controls':'Staff view'}</span></div>
+ <div className="page-head"><div><h1>Product Catalog</h1><p className="muted">Footwear models, pricing, sizes, colorways, and catalog visibility.</p></div><span className="badge">Manager controls</span></div>
  {manager&&<section className="panel"><h2>Add footwear model</h2><p className="muted small">Creates a product ID automatically and saves the model, sizes, and colorways in Supabase.</p>
  <form action={createProduct} className="form" encType="multipart/form-data">
  <label className="field">Model name<input name="name" required maxLength={120}/></label>
