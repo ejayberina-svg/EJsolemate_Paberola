@@ -55,6 +55,44 @@ async function uploadColorwayImage(formData:FormData){
  if(insertError){await db.storage.from('product-images').remove([path]);throw new Error('Image record could not be saved: '+insertError.message);}
  revalidatePath('/app/products');revalidatePath('/shop');
 }
+async function replaceColorwayImage(formData:FormData){
+ 'use server';
+ const {profile}=await requireRoles([ROLE.MANAGER,ROLE.STAFF]);
+ const db=await createClient();
+ const imageId=String(formData.get('image_id')||'');
+ const productId=String(formData.get('product_id')||'');
+ const colorwayId=String(formData.get('colorway_id')||'');
+ const colorName=String(formData.get('color_name')||'').trim();
+ const file=formData.get('image');
+ if(!imageId||!productId||!colorwayId||!(file instanceof File)||!file.size) throw new Error('Choose a replacement image.');
+ if(file.size>5242880||!['image/jpeg','image/png','image/webp'].includes(file.type)) throw new Error('Image must be JPG, PNG, or WebP and no larger than 5 MB.');
+ const {data:old,error:oldError}=await db.from('product_images').select('id,storage_path').eq('id',imageId).eq('product_id',productId).eq('colorway_id',colorwayId).maybeSingle();
+ if(oldError||!old) throw new Error('The image could not be verified.');
+ const ext=file.type==='image/png'?'png':file.type==='image/webp'?'webp':'jpg';
+ const path=productId+'/colorways/'+colorwayId+'/'+crypto.randomUUID()+'.'+ext;
+ const {error:uploadError}=await db.storage.from('product-images').upload(path,new Uint8Array(await file.arrayBuffer()),{contentType:file.type,upsert:false});
+ if(uploadError) throw new Error('Replacement upload failed: '+uploadError.message);
+ const {error:updateError}=await db.from('product_images').update({storage_path:path,alt_text:colorName,uploaded_by:profile.user_id}).eq('id',imageId);
+ if(updateError){await db.storage.from('product-images').remove([path]);throw new Error('Could not update image record: '+updateError.message);}
+ await db.storage.from('product-images').remove([old.storage_path]);
+ revalidatePath('/app/products');revalidatePath('/shop');
+}
+async function removeColorwayImage(formData:FormData){
+ 'use server';
+ await requireRoles([ROLE.MANAGER,ROLE.STAFF]);
+ const db=await createClient();
+ const imageId=String(formData.get('image_id')||'');
+ const productId=String(formData.get('product_id')||'');
+ const colorwayId=String(formData.get('colorway_id')||'');
+ if(!imageId||!productId||!colorwayId) throw new Error('Invalid image selection.');
+ const {data:old,error:oldError}=await db.from('product_images').select('id,storage_path').eq('id',imageId).eq('product_id',productId).eq('colorway_id',colorwayId).maybeSingle();
+ if(oldError||!old) throw new Error('The image could not be verified.');
+ const {error:deleteError}=await db.from('product_images').delete().eq('id',imageId);
+ if(deleteError) throw new Error('Could not remove image record: '+deleteError.message);
+ const {error:storageError}=await db.storage.from('product-images').remove([old.storage_path]);
+ if(storageError) throw new Error('Image record removed, but storage cleanup failed: '+storageError.message);
+ revalidatePath('/app/products');revalidatePath('/shop');
+}
 async function setStatus(formData:FormData){
  'use server';await requireRoles([ROLE.MANAGER]);
  const id=String(formData.get('id')||''),status=String(formData.get('status')||'');
@@ -96,7 +134,7 @@ export default async function ProductsPage(){
  <td><strong>{p.name}</strong><div className="small muted">{p.id}</div><div className="small muted">{p.description||''}</div></td>
  <td>{p.brand}<div className="small muted">{p.category}</div></td>
  <td><div style={{display:'grid',gap:12,minWidth:230}}>{(colorMap.get(p.id)||[]).map(c=><div key={c.id} style={{display:'grid',gridTemplateColumns:'minmax(90px,1fr) auto',gap:8,alignItems:'center',borderBottom:'1px solid var(--line)',paddingBottom:8}}>
- <div><strong>{c.color_name}</strong><div style={{display:'flex',gap:5,flexWrap:'wrap',marginTop:5}}>{(colorImageMap.get(c.id)||[]).map((url,i)=><img key={url+i} src={url} alt={c.color_name} width="42" height="42" style={{objectFit:'cover',borderRadius:6}}/>)}{!colorImageMap.has(c.id)&&<span className="small muted">No photo yet</span>}</div></div>
+ <div><strong>{c.color_name}</strong><div style={{display:'flex',gap:5,flexWrap:'wrap',marginTop:5}}>{(images||[]).filter(x=>x.colorway_id===c.id).map(x=><div key={x.id} style={{display:'grid',gap:5,justifyItems:'start'}}><img src={publicUrl(x.storage_path)} alt={c.color_name} width="72" height="72" style={{objectFit:'cover',borderRadius:6}}/><form action={replaceColorwayImage} encType="multipart/form-data" style={{display:'grid',gap:4}}><input type="hidden" name="image_id" value={x.id}/><input type="hidden" name="product_id" value={p.id}/><input type="hidden" name="colorway_id" value={c.id}/><input type="hidden" name="color_name" value={c.color_name}/><input name="image" type="file" accept="image/png,image/jpeg,image/webp" required style={{maxWidth:170}}/><button className="btn" type="submit">Replace</button></form><form action={removeColorwayImage}><input type="hidden" name="image_id" value={x.id}/><input type="hidden" name="product_id" value={p.id}/><input type="hidden" name="colorway_id" value={c.id}/><button className="btn" type="submit">Remove</button></form></div>)}{!colorImageMap.has(c.id)&&<span className="small muted">No photo yet</span>}</div></div>
  <form action={uploadColorwayImage} encType="multipart/form-data" style={{display:'grid',gap:5}}><input type="hidden" name="product_id" value={p.id}/><input type="hidden" name="colorway_id" value={c.id}/><input type="hidden" name="color_name" value={c.color_name}/><input name="image" type="file" accept="image/png,image/jpeg,image/webp" required style={{maxWidth:190}}/><button className="btn" type="submit">Upload photo</button></form>
  </div>)}</div><span className="small muted">{(colorMap.get(p.id)||[]).length} colorways</span></td>
  <td>{p.gender}</td>
