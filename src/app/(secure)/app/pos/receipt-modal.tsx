@@ -43,7 +43,7 @@ export default function ReceiptModal({receipt,onClose}:{receipt:ReceiptData;onCl
           <div className="receipt-pair receipt-total"><strong>TOTAL DUE:</strong><strong>{money(receipt.total)}</strong></div>
           <div className="receipt-dash"/>
           <div className="receipt-pair"><span>Payment Method:</span><strong>{receipt.payment_method==='cash'?'Cash':'E-Wallet'}</strong></div>
-          {receipt.payment_method==='cash'?<><div className="receipt-pair"><span>Cash Received:</span><strong>{money(receipt.cash_received||0)}</strong></div><div className="receipt-pair"><span>Change Given:</span><strong>{money(receipt.change_given)}</strong></div></>:<><div className="receipt-pair"><span>Wallet:</span><strong>{receipt.wallet_provider}</strong></div><div className="receipt-pair"><span>Reference No:</span><strong>{receipt.reference_no}</strong></div></>}
+          {receipt.payment_method==='cash'?<><div className="receipt-pair"><span>Cash Received:</span><strong>{receipt.cash_received===null?'—':money(receipt.cash_received)}</strong></div><div className="receipt-pair"><span>Change Given:</span><strong>{money(receipt.change_given)}</strong></div></>:<><div className="receipt-pair"><span>Wallet:</span><strong>{receipt.wallet_provider}</strong></div><div className="receipt-pair"><span>Reference No:</span><strong>{receipt.reference_no}</strong></div></>}
           <div className="receipt-dash receipt-solid"/>
           <div className="receipt-barcode"><svg ref={barcode}/><small>{receipt.txn_id}</small></div>
           <footer className="receipt-center receipt-footer"><strong>Thank you for stepping with PABEROLA!</strong><div>Keep this POS receipt for 7-day size exchange.</div></footer>
