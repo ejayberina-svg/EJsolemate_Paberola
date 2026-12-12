@@ -27,8 +27,8 @@ export default async function OrdersPage(){
  const {profile}=await requireRoles([ROLE.MANAGER,ROLE.STAFF,ROLE.CASHIER,ROLE.CUSTOMER]);
  const db=await createClient();
  const staff=profile.role_id===ROLE.STAFF,manager=profile.role_id===ROLE.MANAGER,cashier=profile.role_id===ROLE.CASHIER,customer=profile.role_id===ROLE.CUSTOMER;
- let q=db.from('orders').select('id,order_number,txn_id,receipt_no,source,status,fulfillment_status,payment_status,payment_method,payment_reference,total,subtotal,discount,created_at,branch_id,customer_name,customer_phone,created_by,courier,tracking_number,order_items(product_name,color_name,size_label,quantity,unit_price,line_total),payments(provider,wallet_provider,provider_reference,cash_received,change_given,status)').order('created_at',{ascending:false}).limit(250);
- if(staff&&profile.branch_id)q=q.eq('branch_id',profile.branch_id).eq('source','online');
+ let q=db.from('orders').select('id,order_number,txn_id,receipt_no,source,status,fulfillment_status,payment_status,payment_method,payment_reference,total,subtotal,discount,delivery_address,created_at,branch_id,customer_name,customer_phone,created_by,courier,tracking_number,order_items(product_name,color_name,size_label,quantity,unit_price,line_total),payments(provider,wallet_provider,provider_reference,cash_received,change_given,status)').order('created_at',{ascending:false}).limit(250);
+ if(staff)q=q.eq('branch_id',profile.branch_id||'__unassigned__').eq('source','online');
  else if(manager)q=q.eq('org_id',profile.org_id).eq('source','online');
  else if(cashier&&profile.branch_id)q=q.eq('branch_id',profile.branch_id).or('source.eq.pos,and(source.eq.online,payment_method.eq.cod)');
  if(customer){const {data:c}=await db.from('customers').select('id').eq('user_id',profile.user_id).maybeSingle();q=q.eq('customer_id',c?.id||'');}
