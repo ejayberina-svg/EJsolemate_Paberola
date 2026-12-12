@@ -33,7 +33,7 @@ declare
  v_created record;
  v_branch text;
 begin
- if auth.uid() is null or private.current_role()<>'ROL-006' then raise exception 'Customer access required'; end if;
+ if auth.uid() is null or private."current_role"()<>'ROL-006' then raise exception 'Customer access required'; end if;
  if v_method not in ('e_wallet','cod') then raise exception 'Choose E-Wallet or Cash on Delivery'; end if;
  if v_method='e_wallet' then
    v_provider:=nullif(trim(coalesce(p_ewallet_provider,'')),'');
@@ -101,7 +101,7 @@ security definer
 set search_path=''
 as $function$
 declare
- v_role text:=private.current_role();
+ v_role text:=private."current_role"();
  v_old text;v_customer uuid;v_number text;v_user uuid;v_branch text;
  v_order_branch text;v_payment_method text;v_payment_status text;v_stock_deducted timestamptz;
  v_item record;v_available integer;
@@ -175,7 +175,7 @@ language plpgsql
 security definer
 set search_path=''
 as $function$
-declare v_role text:=private.current_role();v_branch text:=private.current_branch();v_order record;
+declare v_role text:=private."current_role"();v_branch text:=private.current_branch();v_order record;
 begin
  if auth.uid() is null or v_role not in ('ROL-003','ROL-004','ROL-002') then raise exception 'Staff, cashier, or manager access required'; end if;
  select id,order_number,branch_id,total into v_order from public.orders
@@ -251,5 +251,5 @@ $function$;
 drop policy if exists cashier_select_branch_cod_orders on public.orders;
 create policy cashier_select_branch_cod_orders on public.orders
  for select to authenticated
- using (private.current_role()='ROL-004' and source='online'
+ using (private."current_role"()='ROL-004' and source='online'
    and payment_method='cod' and branch_id=private.current_branch());
