@@ -17,6 +17,25 @@ create table if not exists private.pos_receipt_counters (
 );
 revoke all on private.pos_receipt_counters from public, anon, authenticated;
 
+-- Backfill receipt identifiers for historical POS orders so they can be reprinted.
+with numbered as (
+ select id,(created_at at time zone 'Asia/Manila')::date as business_date,
+        row_number() over(partition by (created_at at time zone 'Asia/Manila')::date order by created_at,id) as seq
+ from public.orders where source='pos' and txn_id is null
+)
+update public.orders o
+set txn_id='TXN-'||to_char(n.business_date,'YYYYMMDD')||'-'||lpad(n.seq::text,3,'0'),
+    receipt_no='POS-'||to_char(n.business_date,'YYYYMMDD')||'-'||lpad(n.seq::text,4,'0')
+from numbered n where o.id=n.id;
+
+insert into private.pos_receipt_counters as counters(business_date,next_number)
+select (created_at at time zone 'Asia/Manila')::date,
+       max(split_part(txn_id,'-',3)::integer)+1
+from public.orders where source='pos' and txn_id is not null
+group by (created_at at time zone 'Asia/Manila')::date
+on conflict (business_date) do update
+set next_number=greatest(counters.next_number,excluded.next_number),updated_at=now();
+
 create or replace function public.cashier_complete_sale_with_receipt(
   p_items jsonb,
   p_payment_method text,
