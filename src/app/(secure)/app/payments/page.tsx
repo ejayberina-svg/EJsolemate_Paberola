@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import {requireRoles} from '@/lib/auth';
 import {ROLE} from '@/lib/roles';
 import {createClient} from '@/lib/supabase/server';
@@ -7,13 +8,14 @@ export const dynamic='force-dynamic';
 const pretty=(value:string)=>String(value||'').replaceAll('_',' ').replace(/\b\w/g,c=>c.toUpperCase());
 
 export default async function PaymentsPage(){
- await requireRoles([ROLE.MANAGER,ROLE.STAFF]);
+ const {profile}=await requireRoles([ROLE.MANAGER,ROLE.STAFF]);
  const db=await createClient();
  const {data,error}=await db.from('payment_logs')
   .select('id,event_type,status,payment_reference,verified,created_at,orders(order_number,payment_method,ewallet_provider,delivery_method)')
   .order('created_at',{ascending:false})
   .limit(100);
  return <><div className="page-head"><div><h1>Payment Logs</h1><p className="muted">Direct Supabase payment lifecycle events for online orders and POS sales.</p></div></div>
+ {profile.role_id===ROLE.MANAGER&&<section className="panel" style={{marginBottom:16}}><p className="muted">Actual payment logs are shown below. <Link href="/app/reports?history=payment_logs#historical-records">Browse the synthetic historical payment logs</Link>.</p></section>}
  {error?<p className="error">{error.message}</p>:<div className="table-wrap"><table><thead><tr><th>Order</th><th>Event</th><th>Reference</th><th>Status</th><th>Recorded</th></tr></thead><tbody>
  {data?.map((p:any)=>{const order=Array.isArray(p.orders)?p.orders[0]:p.orders;return <tr key={p.id}>
   <td>{order?.order_number||'—'}<div className="small muted">{order?.payment_method||'—'}{order?.ewallet_provider?' · '+order.ewallet_provider:order?.delivery_method?' · '+order.delivery_method:''}</div></td>
