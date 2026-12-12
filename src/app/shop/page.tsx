@@ -6,6 +6,7 @@ import {requireRoles} from '@/lib/auth';
 import {ROLE} from '@/lib/roles';
 import {createClient} from '@/lib/supabase/server';
 import ShopProductCard from './product-card';
+import ThemeToggle from '@/components/theme-toggle';
 
 async function addToCart(formData:FormData){
  'use server';await requireRoles([ROLE.CUSTOMER]);
@@ -40,7 +41,7 @@ export default async function ShopPage(){
  const isCustomer=account?.role_id==='ROL-006';
  const imageRows=(images||[]).map(im=>({...im,url:db.storage.from('product-images').getPublicUrl(im.storage_path).data.publicUrl}));
 
- return <main className="shop-page"><header className="shop-header"><div className="brand">EJ<span>solemate</span></div><nav>
+ return <main className="shop-page"><header className="shop-header"><div className="brand">EJ<span>solemate</span></div><nav><ThemeToggle/>
   {user?(
    <form action={signOut} style={{display:'inline'}}>
     <button type="submit" style={{background:'none',border:0,padding:0,margin:0,font:'inherit',color:'inherit',cursor:'pointer',textDecoration:'inherit'}}>

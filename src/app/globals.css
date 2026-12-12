@@ -44,3 +44,56 @@
 /* Secondary direct-checkout action on customer product cards */
 .shop-add .shop-buy-now{margin-top:8px;background:#fff;color:var(--blue);border:1px solid var(--blue)}
 .shop-add .shop-buy-now:hover{background:#eff6ff}
+
+/* POS thermal receipt modal */
+.receipt-overlay{position:fixed;inset:0;z-index:1000;background:#0f172a88;display:flex;align-items:center;justify-content:center;padding:18px;overflow:auto}
+.receipt-dialog{width:min(100%,780px);max-height:96vh;overflow:auto;background:var(--card);color:var(--text);border-radius:16px;padding:20px;box-shadow:0 24px 80px #0004}
+.receipt-toolbar{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:18px}
+.receipt-toolbar h2{margin:0;font-size:18px}.receipt-toolbar p{margin:4px 0 0;color:var(--muted)}
+.receipt-width-switch{display:flex;gap:7px;flex-wrap:wrap}.receipt-width-switch button{border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--text);padding:9px 12px;font-weight:700;cursor:pointer}.receipt-width-switch button.active{background:var(--blue);border-color:var(--blue);color:#fff}
+.receipt-paper-wrap{display:flex;justify-content:center;padding:0 0 16px}
+.thermal-receipt{background:#fff;color:#111827;border:1px solid #cbd5e1;box-shadow:0 12px 30px #0f172a18;padding:22px 18px;font:12px/1.5 'Courier New',monospace;overflow-wrap:anywhere}
+.thermal-58{width:58mm;max-width:100%;padding:16px 10px;font-size:10px;page:receipt58}
+.thermal-80{width:80mm;max-width:100%;padding:22px 18px;font-size:12px;page:receipt80}
+.receipt-center{text-align:center}.receipt-center strong{display:block;font-size:1.1em}.receipt-dash{border-top:1px dashed #64748b;margin:10px 0}.receipt-solid{border-top-style:solid}
+.receipt-pair{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;line-height:1.6}.receipt-pair> :last-child{text-align:right;overflow-wrap:anywhere}
+.receipt-items-head,.receipt-item-main{display:grid;grid-template-columns:minmax(0,1fr) 28px minmax(65px,auto);gap:5px;align-items:start}.receipt-items-head{padding-bottom:6px;border-bottom:1px dotted #94a3b8}.receipt-item{padding:6px 0;border-bottom:1px dotted #cbd5e1}.receipt-item-main> :nth-child(2){text-align:center}.receipt-item-main> :last-child{text-align:right}.receipt-item-meta{font-size:.9em;margin-top:2px;overflow-wrap:anywhere}.receipt-total{font-size:1.08em;margin-top:5px}.receipt-barcode{display:grid;justify-items:center;gap:2px;margin:8px 0}.receipt-barcode svg{max-width:100%;height:38px}.receipt-barcode small{font-size:9px}.receipt-footer{margin-top:10px;font-size:.95em}.receipt-actions{display:flex;justify-content:center;gap:9px}.receipt-close{background:var(--card);color:var(--text);border:1px solid var(--line)}
+/* Print only the thermal receipt; keep it black on white in every theme. */
+@media print{
+ @page{margin:0;size:auto}
+ @page receipt58{size:58mm auto;margin:0}
+ @page receipt80{size:80mm auto;margin:0}
+ body{background:#fff!important;color:#000!important}
+ body *{visibility:hidden!important}
+ #pos-print-receipt,#pos-print-receipt *{visibility:visible!important}
+ #pos-print-receipt{position:absolute!important;left:0!important;top:0!important;margin:0!important;border:0!important;box-shadow:none!important;color:#000!important;background:#fff!important}
+ .thermal-58{width:58mm!important;max-width:none!important}
+ .thermal-80{width:80mm!important;max-width:none!important}
+ .receipt-overlay,.receipt-dialog,.receipt-paper-wrap{position:static!important;display:block!important;overflow:visible!important;background:#fff!important;padding:0!important;margin:0!important;box-shadow:none!important}
+ .receipt-toolbar,.receipt-actions{display:none!important}
+}
+
+/* System-wide theme tokens. Receipt paper remains explicitly white/black. */
+:root{color-scheme:light;--bg:#f1f5f9;--card:#fff;--text:#0f172a;--muted:#64748b;--line:#e2e8f0;--blue:#0b63d6}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0b1220;--card:#111c2e;--text:#e5edf8;--muted:#a5b4c8;--line:#2b3b52;--blue:#3b82f6}
+body{background:var(--bg);color:var(--text)}
+.topbar,.auth-card,.stat-card,.panel,.shop-card,.table-wrap{background:var(--card);color:var(--text);border-color:var(--line)}
+.topbar{border-bottom-color:var(--line)}
+.field input,.field select,.field textarea{background:var(--card);color:var(--text);border-color:var(--line)}
+th{background:color-mix(in srgb,var(--card) 82%,var(--text) 18%);color:var(--muted)}
+td{border-bottom-color:var(--line)}
+.shop-page{background:var(--bg);color:var(--text)}
+.shop-header{border-bottom-color:var(--line)}
+.shop-card{box-shadow:0 8px 26px #0002}
+.shop-hero p{color:var(--muted)}
+.theme-toggle{border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:9px;padding:8px 11px;font:inherit;font-weight:700;cursor:pointer}
+.topbar-actions{display:flex;align-items:center;gap:12px}
+.success-message{padding:10px 12px;border-radius:9px;background:#dcfce7;color:#166534}
+:root[data-theme="dark"] .success-message{background:#123524;color:#86efac}
+:root[data-theme="dark"] .badge{background:#172f54;color:#bfdbfe}
+:root[data-theme="dark"] .error{background:#451a1a;color:#fecaca}
+:root[data-theme="dark"] .shop-photo{background:linear-gradient(135deg,#1e293b,#0f172a)}
+:root[data-theme="dark"] .shop-swatch{box-shadow:0 0 0 1px #64748b}
+@media(max-width:680px){.topbar-actions{gap:8px}}
+
+.manager-analytics{display:grid;gap:16px}.analytics-filter{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}.analytics-filter h2{margin:0 0 4px}.analytics-dates{display:flex;gap:10px}.analytics-dates label{display:grid;gap:5px;font-size:11px;font-weight:700;color:var(--muted)}.analytics-dates input,.analytics-heading select{border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--card);color:var(--text)}.analytics-heading{display:flex;justify-content:space-between;align-items:center;gap:10px}.analytics-heading h3,.manager-analytics .panel h3{margin:0 0 12px}.chart-area{width:100%;height:270px;min-width:0}.analytics-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.analytics-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}.recharts-default-legend{font-size:11px!important}.recharts-tooltip-wrapper .recharts-default-tooltip{background:var(--card)!important;border:1px solid var(--line)!important;color:var(--text)!important;border-radius:8px}.recharts-cartesian-axis-tick-value{fill:var(--muted)}@media(max-width:850px){.analytics-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.analytics-two{grid-template-columns:1fr}}@media(max-width:500px){.analytics-dates{width:100%;flex-wrap:wrap}.analytics-dates label{flex:1;min-width:120px}.chart-area{height:240px}}
