@@ -2,18 +2,19 @@ import {requireRoles} from '@/lib/auth';
 import {ROLE} from '@/lib/roles';
 import {createClient} from '@/lib/supabase/server';
 import PosTerminal from './pos-terminal';
+import {readAll} from '@/lib/supabase/read-all';
 
 export const dynamic='force-dynamic';
 
 export default async function PosPage(){
  const {profile}=await requireRoles([ROLE.CASHIER]);
  const db=await createClient();
- const {data,error}=await db.from('inventory')
+ const {data,error}=await readAll((from,to)=>db.from('inventory')
   .select('branch_id,product_id,colorway_id,size_id,quantity,reserved_qty,products(name,retail_price,status),product_sizes(size_label),product_colorways(color_name)')
   .eq('branch_id',profile.branch_id||'')
   .gt('quantity',0)
-  .order('updated_at',{ascending:false})
-  .limit(500);
+  .order('id')
+  .range(from,to));
  const variants=(data||[])
   .filter((r:any)=>r.products?.status==='active'&&Number(r.quantity)-Number(r.reserved_qty||0)>0)
   .map((r:any)=>({

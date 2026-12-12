@@ -141,3 +141,24 @@ td{border-bottom-color:var(--line)}
 .online-row-actions .btn{width:100%;padding:8px 10px}
 .online-confirm-button{background:#059669}
 :root[data-theme="dark"] .online-confirm-button{background:#059669}
+
+
+/* Consistent data-source navigation and responsive reporting surfaces. */
+.data-nav{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:0 0 18px}
+.data-secondary{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:9px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-weight:650;color:var(--text)}
+.data-secondary:hover{border-color:var(--blue);color:var(--blue)}
+.data-section{scroll-margin-top:20px}
+.data-section h2,.content .panel h2{font-size:19px;line-height:1.35;margin:0 0 10px}
+.content .panel .page-head p{margin:6px 0 0;line-height:1.55}
+.content .stat-card{min-width:0}
+.content .stat-card .value{font-size:clamp(18px,2vw,26px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.content .table-wrap td,.content .table-wrap th{font-variant-numeric:tabular-nums}
+.content .table-wrap tbody tr:hover{background:color-mix(in srgb,var(--card) 93%,var(--blue) 7%)}
+.content .table-wrap th{position:sticky;top:0;z-index:1}
+.content .panel details summary{padding:10px 0;font-weight:650;color:var(--blue)}
+.content .btn:focus-visible,.data-secondary:focus-visible,.nav-link:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+#historical-records{scroll-margin-top:20px}
+#historical-records nav .btn{background:var(--card);color:var(--text);border:1px solid var(--line);font-size:12px}
+#historical-records nav .btn[aria-current="page"]{background:var(--blue);color:#fff;border-color:var(--blue);outline:none!important}
+@media(max-width:680px){.content .page-head{flex-wrap:wrap}.data-nav>*{flex:0 1 auto}.content .stat-card .value{font-size:20px}.content .analytics-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.content .analytics-kpis{grid-template-columns:1fr}}
