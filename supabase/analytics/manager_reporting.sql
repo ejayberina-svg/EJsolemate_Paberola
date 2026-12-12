@@ -54,6 +54,25 @@ begin
    select o.order_number,o.created_at,o.branch_id,i.product_name,i.category,i.color_name,i.size_label,i.quantity,i.unit_price,i.line_total
    from analytics_demo.order_items i join analytics_demo.orders o on o.id=i.order_id where o.org_id='ORG-002' order by o.created_at desc,i.id desc limit 50 offset v_offset
   ) t;
+
+ when 'order_status_history' then
+  select count(*) into v_count from analytics_demo.order_status_history h join analytics_demo.orders o on o.id=h.order_id where o.org_id='ORG-002';
+  select coalesce(jsonb_agg(to_jsonb(t)),'[]'::jsonb) into v_rows from (
+   select o.order_number,h.created_at,o.branch_id,h.old_status,h.new_status
+   from analytics_demo.order_status_history h join analytics_demo.orders o on o.id=h.order_id
+   where o.org_id='ORG-002' order by h.created_at desc,h.id desc limit 50 offset v_offset
+  ) t;
+ when 'customers' then
+  select count(*) into v_count from analytics_demo.customers;
+  select coalesce(jsonb_agg(to_jsonb(t)),'[]'::jsonb) into v_rows from (
+   select customer_code,segment,region from analytics_demo.customers order by customer_code limit 50 offset v_offset
+  ) t;
+ when 'variants' then
+  select count(*) into v_count from analytics_demo.variants;
+  select coalesce(jsonb_agg(to_jsonb(t)),'[]'::jsonb) into v_rows from (
+   select branch_id,product_id,product_name,category,brand,color_name,size_label,retail_price,cost_price
+   from analytics_demo.variants order by id limit 50 offset v_offset
+  ) t;
  else raise exception 'Unknown historical dataset';
  end case;
  return jsonb_build_object('data_origin','Synthetic','page',v_page,'page_size',50,'total',v_count,'rows',v_rows);
