@@ -246,3 +246,10 @@ begin
  return 'processed';
 end
 $function$;
+
+-- Cashiers may view only COD delivery orders assigned to their own branch so they can record collection.
+drop policy if exists cashier_select_branch_cod_orders on public.orders;
+create policy cashier_select_branch_cod_orders on public.orders
+ for select to authenticated
+ using (private.current_role()='ROL-004' and source='online'
+   and payment_method='cod' and branch_id=private.current_branch());
