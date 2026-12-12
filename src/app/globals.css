@@ -134,3 +134,10 @@ td{border-bottom-color:var(--line)}
 .online-order-count{padding:10px 4px 0}
 @media(max-width:1000px){.online-order-filters{grid-template-columns:1fr 1fr}.online-order-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.online-order-action-form{grid-template-columns:repeat(2,minmax(0,1fr))}.online-order-detail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.online-order-filters,.online-order-stats{grid-template-columns:1fr}.online-order-action-form,.online-order-detail-grid{grid-template-columns:1fr}.online-order-action-form .online-note{grid-column:auto}.online-orders-summary{align-items:flex-start;flex-direction:column}}
+
+
+.online-row-actions{display:grid;gap:7px;min-width:90px}
+.online-row-actions form{margin:0}
+.online-row-actions .btn{width:100%;padding:8px 10px}
+.online-confirm-button{background:#059669}
+:root[data-theme="dark"] .online-confirm-button{background:#059669}
