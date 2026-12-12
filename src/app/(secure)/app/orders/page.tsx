@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import {requireRoles} from '@/lib/auth';
 import {ROLE} from '@/lib/roles';
 import {createClient} from '@/lib/supabase/server';
@@ -51,5 +52,5 @@ export default async function OrdersPage(){
   branch_name:(branches||[]).find((b:any)=>b.branch_id===o.branch_id)?.branch_name||o.branch_id
  }));
  const completedSales=rows.filter((o:any)=>String(o.status).toLowerCase()==='completed').reduce((sum:number,o:any)=>sum+Number(o.total||0),0);
- return <>{error?<p className="error">{error.message}</p>:<OnlineOrdersDashboard orders={rows} staff={staff} manager={manager} completedSales={completedSales}/>}</>;
+ return <>{manager&&<section className="panel" style={{marginBottom:16}}><p className="muted">Actual online orders are operational records. For the three-year synthetic order history, <Link href="/app/reports?history=orders#historical-records">open historical orders</Link>.</p></section>}{error?<p className="error">{error.message}</p>:<OnlineOrdersDashboard orders={rows} staff={staff} manager={manager} completedSales={completedSales}/>}</>;
 }
