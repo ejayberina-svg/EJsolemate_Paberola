@@ -2,6 +2,7 @@ import {revalidatePath} from 'next/cache';
 import {requireRoles} from '@/lib/auth';
 import {ROLE,ROLE_LABEL} from '@/lib/roles';
 import {createClient} from '@/lib/supabase/server';
+import ChangePasswordForm from './change-password-form';
 const allRoles=[ROLE.MANAGER,ROLE.STAFF,ROLE.CASHIER,ROLE.SUPPLIER,ROLE.CUSTOMER];
 async function updateProfile(formData:FormData){
  'use server';const {profile}=await requireRoles(allRoles);const name=String(formData.get('full_name')||'').trim(),phone=String(formData.get('phone')||'').trim();
@@ -44,6 +45,7 @@ export default async function AccountPage(){
  <form action={updateProfile} className="form"><label className="field">Full name<input name="full_name" defaultValue={profile.full_name} required/></label><label className="field">Phone number<input name="phone" defaultValue={profile.phone||''} type="tel"/></label><div style={{gridColumn:'1/-1'}}><button className="btn" type="submit">Save profile</button></div></form>
  <form action={uploadAvatar} className="form" style={{marginTop:18}}><label className="field">Profile photo<input name="avatar" type="file" accept="image/png,image/jpeg,image/webp"/><span className="small muted">JPG, PNG, or WebP · maximum 2 MB.</span></label><div style={{alignSelf:'end'}}><button className="btn" type="submit">Upload photo</button></div></form>
  </section>
+ <ChangePasswordForm/>
  {profile.role_id===ROLE.CUSTOMER&&<section className="panel"><h2>Delivery address book</h2><form action={addAddress} className="form">
  <label className="field">Address label<select name="label"><option>Home</option><option>Work</option><option>Other</option></select></label><label className="field">Recipient name<input name="recipient_name" required/></label><label className="field">Contact number<input name="address_phone" required type="tel"/></label><label className="field" style={{gridColumn:'1/-1'}}>Street / house / building<input name="address_line" required/></label><label className="field">Barangay<input name="barangay"/></label><label className="field">City / Municipality<input name="city" required/></label><label className="field">Province<input name="province" required defaultValue="Negros Occidental"/></label><label className="field">Postal code<input name="postal_code"/></label><div style={{gridColumn:'1/-1'}}><button className="btn" type="submit">Add delivery address</button></div></form>
  <h3 style={{marginTop:22}}>Saved addresses</h3>{!addresses.length?<div className="empty">No delivery addresses saved yet.</div>:addresses.map(a=><article key={a.id} className="stat-card" style={{marginTop:10}}><div className="page-head"><strong>{a.label} · {a.recipient_name}</strong><form action={deleteAddress}><input type="hidden" name="id" value={a.id}/><button className="btn" type="submit">Remove</button></form></div><div>{a.address_line}{a.barangay?', '+a.barangay:''}</div><div>{a.city}, {a.province} {a.postal_code||''}</div><div className="small muted">{a.phone}</div></article>)}</section>}
