@@ -1,9 +1,9 @@
 'use client';
 
-import {useMemo,useState} from 'react';
+import {Fragment,useMemo,useState} from 'react';
 
 type Item={product_name:string;color_name:string|null;size_label:string;quantity:number;unit_price:number;line_total:number};
-type Order={id:string;order_number:string;branch_id:string|null;branch_name?:string;customer_name:string|null;customer_phone:string|null;source:string;status:string;fulfillment_status:string|null;payment_status:string;payment_method:string|null;payment_reference:string|null;total:number;created_at:string;courier:string|null;tracking_number:string|null;order_items:Item[];payments:{provider:string;wallet_provider:string|null;provider_reference:string|null;status:string}|{provider:string;wallet_provider:string|null;provider_reference:string|null;status:string}|null};
+type Order={id:string;order_number:string;branch_id:string|null;branch_name?:string;customer_name:string|null;customer_phone:string|null;source:string;status:string;fulfillment_status:string|null;payment_status:string;payment_method:string|null;payment_reference:string|null;total:number;created_at:string;courier:string|null;tracking_number:string|null;order_items:Item[];payments:{provider:string;wallet_provider:string|null;provider_reference:string|null;status:string}[]|{provider:string;wallet_provider:string|null;provider_reference:string|null;status:string}|null};
 type Action=(formData:FormData)=>void|Promise<void>;
 type Props={orders:Order[];staff:boolean;manager:boolean;cashier:boolean;canCollect:boolean;updateAction:Action;collectAction:Action;completedSales:number};
 const nextStatus:Record<string,string>={pending:'confirmed',confirmed:'preparing',preparing:'ready_for_shipment',ready_for_shipment:'shipped',shipped:'out_for_delivery',out_for_delivery:'delivered',delivered:'completed'};
@@ -39,7 +39,7 @@ export default function OnlineOrdersDashboard({orders,staff,manager,cashier,canC
    <select aria-label="Filter order status" value={status} onChange={e=>setStatus(e.target.value)}><option value="all">All Order Statuses</option>{['pending','confirmed','preparing','ready_for_shipment','shipped','out_for_delivery','delivered','completed','cancelled','paid','unpaid'].map(s=><option key={s} value={s}>{pretty(s)}</option>)}</select>
   </section>
   <section className="panel online-order-table-panel"><div className="table-wrap"><table className="online-order-table"><thead><tr><th>Order ID</th><th>Branch</th><th>Order Date</th><th>Customer</th><th>Product</th><th>Total Amount</th><th>Payment</th><th>Order Status</th><th>Fulfillment</th><th>Action</th></tr></thead><tbody>
-  {filtered.map(o=>{const fulfillment=o.fulfillment_status||'pending';const next=nextStatus[fulfillment];const pay=Array.isArray(o.payments)?o.payments[0]:o.payments;const method=o.payment_method||pay?.provider||'—';const providerName=pay?.wallet_provider||pay?.provider_reference||o.payment_reference;const canConfirm=fulfillment==='pending'&&(o.payment_status==='paid'||(method.toLowerCase()==='cod'&&o.payment_status==='unpaid'));const canAdvance=!!next&&fulfillment!=='pending'&&(o.payment_status==='paid'||method.toLowerCase()==='cod'&&o.payment_status==='unpaid');const open=expanded===o.id;return <tr key={o.id}>
+  {filtered.map(o=>{const fulfillment=o.fulfillment_status||'pending';const next=nextStatus[fulfillment];const pay=Array.isArray(o.payments)?o.payments[0]:o.payments;const method=o.payment_method||pay?.provider||'—';const providerName=pay?.wallet_provider||pay?.provider_reference||o.payment_reference;const canConfirm=fulfillment==='pending'&&(o.payment_status==='paid'||(method.toLowerCase()==='cod'&&o.payment_status==='unpaid'));const canAdvance=!!next&&fulfillment!=='pending'&&(o.payment_status==='paid'||method.toLowerCase()==='cod'&&o.payment_status==='unpaid');const open=expanded===o.id;return <Fragment key={o.id}><tr>
    <td><strong>{o.order_number}</strong><div className="small muted">{o.id.slice(0,8)}</div></td>
    <td><span className="badge">{o.branch_id||'—'}</span></td>
    <td>{new Date(o.created_at).toLocaleString('en-PH',{timeZone:'Asia/Manila',dateStyle:'medium',timeStyle:'short'})}</td>
@@ -50,13 +50,13 @@ export default function OnlineOrdersDashboard({orders,staff,manager,cashier,canC
    <td><span className="badge">{pretty(o.status)}</span></td>
    <td><span className="badge">{pretty(fulfillment)}</span></td>
    <td><button className="btn online-manage-button" type="button" onClick={()=>setExpanded(open?null:o.id)}>{open?'Close':'Manage'}</button></td>
-   {open&&<td colSpan={9} className="online-order-expanded"><div className="online-order-expanded-head"><strong>Order details · {o.order_number}</strong><span className="muted small">Payment: {pretty(o.payment_status)} · Fulfillment: {pretty(fulfillment)}</span></div>
+   </tr>{open&&<tr><td colSpan={10} className="online-order-expanded"><div className="online-order-expanded-head"><strong>Order details · {o.order_number}</strong><span className="muted small">Payment: {pretty(o.payment_status)} · Fulfillment: {pretty(fulfillment)}</span></div>
     <div className="online-order-expanded-items">{(o.order_items||[]).map((i,n)=><div key={n}><span>{i.product_name} · {i.color_name||'—'} · {i.size_label} × {i.quantity}</span><strong>{money(Number(i.line_total??i.unit_price*i.quantity))}</strong></div>)}</div>
     <div className="online-order-detail-grid"><div><span className="muted small">Delivery address</span><strong>See customer order details</strong></div><div><span className="muted small">Courier</span><strong>{o.courier||'Not assigned'}</strong></div><div><span className="muted small">Tracking number</span><strong>{o.tracking_number||'Not assigned'}</strong></div><div><span className="muted small">Payment reference</span><strong>{o.payment_reference||pay?.provider_reference||'—'}</strong></div></div>
     {(staff||manager)&&<div className="online-order-action-area">{canConfirm||canAdvance?<form action={updateAction} className="online-order-action-form"><input type="hidden" name="order_id" value={o.id}/><input type="hidden" name="next_status" value={next||'confirmed'}/><label>Next step<input readOnly value={pretty(next||'confirmed')}/></label><label>Courier<input name="courier" defaultValue={o.courier||''} placeholder="Courier name"/></label><label>Tracking number<input name="tracking_number" defaultValue={o.tracking_number||''} placeholder="Tracking number"/></label><label className="online-note">Optional note<input name="note" placeholder="Add an order update or note"/></label><button className="btn" type="submit">{canConfirm?'Confirm order':'Update fulfillment'}</button></form>:<p className="small muted">{fulfillment==='pending'?'Awaiting verified E-Wallet payment, or confirm COD orders.':'No further fulfillment action is available.'}</p>}</div>}
     {canCollect&&method.toLowerCase()==='cod'&&o.payment_status==='unpaid'&&['delivered','completed'].includes(fulfillment)&&<form action={collectAction} className="online-cod-collect"><input type="hidden" name="order_id" value={o.id}/><span>COD cash collection is still unpaid.</span><button className="btn" type="submit">Mark cash collected / paid</button></form>}
-   </td>}
-  </tr>})}
+   </td></tr>}
+  </Fragment>})}
   {!filtered.length&&<tr><td colSpan={10} className="empty">No matching online orders found.</td></tr>}
   </tbody></table></div><div className="small muted online-order-count">Showing {filtered.length} of {orders.length} online orders</div></section>
  </div>;
