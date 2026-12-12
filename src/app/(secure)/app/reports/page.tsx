@@ -10,12 +10,15 @@ const datasets={
  order_items:{label:'Order items',columns:{order_number:'Order',created_at:'Date',branch_id:'Branch',product_name:'Product',category:'Category',color_name:'Color',size_label:'Size',quantity:'Quantity',unit_price:'Unit price',line_total:'Line total'}},
  payments:{label:'Payments',columns:{order_number:'Order',created_at:'Date',branch_id:'Branch',provider:'Method',wallet_provider:'Wallet',amount:'Amount',status:'Status',provider_reference:'Reference'}},
  payment_logs:{label:'Payment logs',columns:{order_number:'Order',created_at:'Date',branch_id:'Branch',event_type:'Event',status:'Status',payment_reference:'Reference'}},
- stock_movements:{label:'Stock movements',columns:{order_number:'Order',created_at:'Date',branch_id:'Branch',product_id:'Product ID',product_name:'Product',color_name:'Color',size_label:'Size',movement_type:'Movement',quantity_delta:'Quantity change'}}
+ stock_movements:{label:'Stock movements',columns:{order_number:'Order',created_at:'Date',branch_id:'Branch',product_id:'Product ID',product_name:'Product',color_name:'Color',size_label:'Size',movement_type:'Movement',quantity_delta:'Quantity change'}},
+ order_status_history:{label:'Fulfillment history',columns:{order_number:'Order',created_at:'Date',branch_id:'Branch',old_status:'Previous stage',new_status:'New stage'}},
+ customers:{label:'Synthetic customers',columns:{customer_code:'Customer code',segment:'Segment',region:'Region'}},
+ variants:{label:'Product variants',columns:{branch_id:'Branch',product_id:'Product ID',product_name:'Product',category:'Category',brand:'Brand',color_name:'Color',size_label:'Size',retail_price:'Retail price',cost_price:'Cost price'}}
 } as const;
 type Kind=keyof typeof datasets;
 const number=(v:number)=>v.toLocaleString('en-PH');
 const peso=(v:number)=>'₱'+v.toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2});
-const moneyKeys=new Set(['total','amount','unit_price','line_total']);
+const moneyKeys=new Set(['total','amount','unit_price','line_total','retail_price','cost_price']);
 function cell(key:string,value:unknown){
  if(value===null||value===undefined||value==='')return '—';
  if(key==='created_at')return new Date(String(value)).toLocaleString('en-PH',{timeZone:'Asia/Manila'});
