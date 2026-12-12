@@ -70,3 +70,26 @@
  .receipt-overlay,.receipt-dialog,.receipt-paper-wrap{position:static!important;display:block!important;overflow:visible!important;background:#fff!important;padding:0!important;margin:0!important;box-shadow:none!important}
  .receipt-toolbar,.receipt-actions{display:none!important}
 }
+
+/* System-wide theme tokens. Receipt paper remains explicitly white/black. */
+:root{color-scheme:light;--bg:#f1f5f9;--card:#fff;--text:#0f172a;--muted:#64748b;--line:#e2e8f0;--blue:#0b63d6}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0b1220;--card:#111c2e;--text:#e5edf8;--muted:#a5b4c8;--line:#2b3b52;--blue:#3b82f6}
+body{background:var(--bg);color:var(--text)}
+.topbar,.auth-card,.stat-card,.panel,.shop-card,.table-wrap{background:var(--card);color:var(--text);border-color:var(--line)}
+.topbar{border-bottom-color:var(--line)}
+.field input,.field select,.field textarea{background:var(--card);color:var(--text);border-color:var(--line)}
+th{background:color-mix(in srgb,var(--card) 82%,var(--text) 18%);color:var(--muted)}
+td{border-bottom-color:var(--line)}
+.shop-page{background:var(--bg);color:var(--text)}
+.shop-header{border-bottom-color:var(--line)}
+.shop-card{box-shadow:0 8px 26px #0002}
+.shop-hero p{color:var(--muted)}
+.theme-toggle{border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:9px;padding:8px 11px;font:inherit;font-weight:700;cursor:pointer}
+.topbar-actions{display:flex;align-items:center;gap:12px}
+.success-message{padding:10px 12px;border-radius:9px;background:#dcfce7;color:#166534}
+:root[data-theme="dark"] .success-message{background:#123524;color:#86efac}
+:root[data-theme="dark"] .badge{background:#172f54;color:#bfdbfe}
+:root[data-theme="dark"] .error{background:#451a1a;color:#fecaca}
+:root[data-theme="dark"] .shop-photo{background:linear-gradient(135deg,#1e293b,#0f172a)}
+:root[data-theme="dark"] .shop-swatch{box-shadow:0 0 0 1px #64748b}
+@media(max-width:680px){.topbar-actions{gap:8px}}
