@@ -200,3 +200,49 @@ $function$;
 
 revoke all on function public.staff_mark_cod_paid(uuid) from public,anon;
 grant execute on function public.staff_mark_cod_paid(uuid) to authenticated;
+
+-- PayMongo failure/expiry releases stock only when confirmation previously deducted it.
+create or replace function public.process_paymongo_webhook(
+ p_order_id uuid,p_event_type text,p_event_id text,p_payload jsonb
+)
+returns text
+language plpgsql
+security definer
+set search_path=''
+as $function$
+declare v_order public.orders%rowtype;v_payment public.payments%rowtype;v_item record;
+begin
+ if coalesce(current_setting('request.jwt.claim.role',true),'')<>'service_role' then raise exception 'Service role required'; end if;
+ if p_event_type not in ('checkout_session.payment.paid','payment.paid','checkout_session.payment.expired','payment.failed','payment.expired') then raise exception 'Unsupported PayMongo event'; end if;
+ if p_event_id is null or length(p_event_id)=0 then raise exception 'Missing provider event ID'; end if;
+ if exists(select 1 from public.payment_logs where provider_event_id=p_event_id and verified=true) then return 'duplicate'; end if;
+ select * into v_order from public.orders where id=p_order_id and org_id='ORG-002' for update;
+ if not found then raise exception 'Order not found'; end if;
+ select * into v_payment from public.payments where order_id=p_order_id order by created_at desc limit 1 for update;
+ if not found then raise exception 'Payment record not found'; end if;
+ if p_event_type in ('checkout_session.payment.paid','payment.paid') then
+   if v_order.payment_status in ('expired','failed','unpaid') then raise exception 'Cannot mark an expired, failed, or COD-unpaid order as paid'; end if;
+   update public.orders set payment_status='paid',status=case when status in ('pending','expired') then 'confirmed' else status end,updated_at=now() where id=p_order_id;
+   update public.payments set status='paid',verified_at=now(),updated_at=now() where id=v_payment.id;
+ else
+   if v_order.payment_status<>'paid' and v_order.stock_released_at is null then
+     if v_order.stock_deducted_at is not null then
+       for v_item in select * from public.order_items where order_id=p_order_id loop
+         update public.inventory set quantity=quantity+v_item.quantity,updated_at=now()
+         where branch_id=v_order.branch_id and product_id=v_item.product_id and colorway_id=v_item.colorway_id and size_id=v_item.size_id;
+         insert into public.inventory_movements(branch_id,product_id,colorway_id,size_id,movement_type,quantity_change,reference_type,reference_id,notes,performed_by)
+         values(v_order.branch_id,v_item.product_id,v_item.colorway_id,v_item.size_id,'return',v_item.quantity,'order',p_order_id,'PayMongo payment expired/failed · stock released',null);
+       end loop;
+     end if;
+     update public.orders set payment_status=case when p_event_type='payment.failed' then 'failed' else 'expired' end,
+       status='cancelled',fulfillment_status='cancelled',stock_released_at=now(),updated_at=now() where id=p_order_id;
+     update public.payments set status=case when p_event_type='payment.failed' then 'failed' else 'expired' end,updated_at=now() where id=v_payment.id;
+   end if;
+ end if;
+ insert into public.payment_logs(payment_id,order_id,event_type,provider_event_id,payload,verified)
+ values(v_payment.id,p_order_id,p_event_type,p_event_id,coalesce(p_payload,'{}'::jsonb),true);
+ insert into public.audit_logs(org_id,actor_id,action,entity_type,entity_id,details)
+ values(v_order.org_id,null,'paymongo_webhook_processed','order',p_order_id::text,jsonb_build_object('event_id',p_event_id,'event_type',p_event_type));
+ return 'processed';
+end
+$function$;
