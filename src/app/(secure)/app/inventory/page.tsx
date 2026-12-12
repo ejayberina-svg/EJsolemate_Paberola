@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import {revalidatePath} from 'next/cache';
 import {requireRoles} from '@/lib/auth';
 import {ROLE} from '@/lib/roles';
@@ -22,6 +23,7 @@ export default async function InventoryPage(){
  const manager=profile.role_id===ROLE.MANAGER;
  return <>
  <div className="page-head"><div><h1>Inventory</h1><p className="muted">Branch stock levels, reorder alerts, and traceable stock movements.</p></div><span className="badge">{manager?'Organization-wide':'Assigned branch only'}</span></div>
+ {manager&&<section className="panel" style={{marginBottom:16}}><p className="muted">Actual stock is shown below. <Link href="/app/reports?history=stock_movements#historical-records">Browse three years of synthetic stock movements</Link>.</p></section>}
  <section className="grid"><article className="stat-card"><div className="label">Tracked variants</div><div className="value">{stock?.length||0}</div></article><article className="stat-card"><div className="label">Units on hand</div><div className="value">{(stock||[]).reduce((n,r)=>n+Number(r.quantity),0)}</div></article><article className="stat-card"><div className="label">Low / out of stock</div><div className="value">{(stock||[]).filter(r=>Number(r.quantity)<=Number(r.reorder_level)).length}</div></article><article className="stat-card"><div className="label">Recent movements</div><div className="value">{movements?.length||0}</div></article></section>
  <section className="panel"><h2>Record stock movement</h2><p className="muted small">Stock quantity, movement history, and audit log are updated together in one database transaction.</p><form action={adjustStock} className="form">
  {manager?<label className="field">Branch<select name="branch_id" required>{branches?.map(b=><option key={b.branch_id} value={b.branch_id}>{b.branch_name}</option>)}</select></label>:<div className="field"><label>Assigned branch</label><input readOnly value={profile.branch_id||''}/><input type="hidden" name="branch_id" value={profile.branch_id||''}/></div>}
