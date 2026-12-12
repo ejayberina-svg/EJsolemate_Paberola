@@ -74,10 +74,10 @@ begin
   -- Normalize the order number to the Asia/Manila business date as well.
   perform pg_advisory_xact_lock(hashtext('ORG-002-pos-manila-order-'||to_char(v_day,'YYYYMMDD')));
   select coalesce(max(substring(order_number from '^FTW-O-[0-9]{8}-([0-9]+) makes the transaction and receipt counters concurrency-safe.
-  insert into private.pos_receipt_counters(business_date,next_number)
+  insert into private.pos_receipt_counters as counters(business_date,next_number)
   values(v_day,2)
   on conflict (business_date) do update
-    set next_number=private.pos_receipt_counters.next_number+1, updated_at=now()
+    set next_number=counters.next_number+1, updated_at=now()
   returning next_number-1 into v_seq;
 
   v_txn := 'TXN-'||to_char(v_day,'YYYYMMDD')||'-'||lpad(v_seq::text,3,'0');
