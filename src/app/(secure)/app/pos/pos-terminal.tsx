@@ -1,11 +1,13 @@
 'use client';
 import {useMemo,useState} from 'react';
+import {useRouter} from 'next/navigation';
 import ReceiptModal,{type ReceiptData} from './receipt-modal';
 
 type Variant={key:string;product_id:string;colorway_id:string;size_id:string;name:string;color:string;size:string;price:number;stock:number};
 type Wallet='GCash'|'Maya'|'QR Ph';
 
 export default function PosTerminal({variants}:{variants:Variant[]}){
+ const router=useRouter();
  const [selected,setSelected]=useState(variants[0]?.key||'');
  const [qty,setQty]=useState(1);
  const [cart,setCart]=useState<{variant:Variant;quantity:number}[]>([]);
@@ -20,7 +22,7 @@ export default function PosTerminal({variants}:{variants:Variant[]}){
  const chosen=variants.find(v=>v.key===selected);
  const subtotal=useMemo(()=>cart.reduce((n,x)=>n+x.variant.price*x.quantity,0),[cart]);
  const received=Number(cash||0);
- const add=()=>{if(!chosen||qty<1||qty>chosen.stock)return;setCart(prev=>{const found=prev.find(x=>x.variant.key===chosen.key);if(found)return prev.map(x=>x.variant.key===chosen.key?{...x,quantity:Math.min(chosen.stock,x.quantity+qty)}:x);return [...prev,{variant:chosen,quantity:qty}];});};
+ const add=()=>{if(!chosen||!Number.isInteger(qty)||qty<1||qty>chosen.stock)return;setCart(prev=>{const found=prev.find(x=>x.variant.key===chosen.key);if(found)return prev.map(x=>x.variant.key===chosen.key?{...x,quantity:Math.min(chosen.stock,x.quantity+qty)}:x);return [...prev,{variant:chosen,quantity:qty}];});};
  const items=cart.map(x=>({product_id:x.variant.product_id,colorway_id:x.variant.colorway_id,size_id:x.variant.size_id,quantity:x.quantity}));
 
  async function submit(e:React.FormEvent<HTMLFormElement>){
@@ -41,6 +43,7 @@ export default function PosTerminal({variants}:{variants:Variant[]}){
    const data=await response.json();
    if(!response.ok)throw new Error(data.error||'Unable to complete POS sale.');
    setReceipt(data.receipt as ReceiptData);
+   router.refresh();
    setCart([]);setCash('');setCustomer('');setPhone('');
   }catch(err){setError(err instanceof Error?err.message:'Unable to complete POS sale.');}
   finally{setSaving(false);}
