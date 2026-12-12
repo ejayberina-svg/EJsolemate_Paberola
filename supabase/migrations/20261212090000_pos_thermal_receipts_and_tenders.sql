@@ -36,6 +36,7 @@ declare
   v_wallet text;
   v_sale record;
   v_seq integer;
+  v_order_seq integer;
   v_day date := (now() at time zone 'Asia/Manila')::date;
   v_txn text;
   v_receipt text;
@@ -52,7 +53,6 @@ begin
     if p_amount_received is null or p_amount_received < 0 then
       raise exception 'Enter a valid cash received amount';
     end if;
-    v_sale := null;
     select * into v_sale from public.cashier_complete_sale(
       p_items, p_amount_received, p_customer_name, p_customer_phone,
       0, 'cash', null, null, true, null
@@ -70,6 +70,61 @@ begin
   end if;
 
   v_change := case when v_method='cash' then greatest(0, p_amount_received-v_sale.total) else 0 end;
+
+  -- Normalize the order number to the Asia/Manila business date as well.
+  perform pg_advisory_xact_lock(hashtext('ORG-002-pos-manila-order-'||to_char(v_day,'YYYYMMDD')));
+  select coalesce(max(substring(order_number from '^FTW-O-[0-9]{8}-([0-9]+) makes the transaction and receipt counters concurrency-safe.
+  insert into private.pos_receipt_counters(business_date,next_number)
+  values(v_day,2)
+  on conflict (business_date) do update
+    set next_number=private.pos_receipt_counters.next_number+1, updated_at=now()
+  returning next_number-1 into v_seq;
+
+  v_txn := 'TXN-'||to_char(v_day,'YYYYMMDD')||'-'||lpad(v_seq::text,3,'0');
+  v_receipt := 'POS-'||to_char(v_day,'YYYYMMDD')||'-'||lpad(v_seq::text,4,'0');
+
+  update public.orders
+    set txn_id=v_txn, receipt_no=v_receipt,
+        payment_method=case when v_method='cash' then 'Cash' else 'E-Wallet' end,
+        payment_reference=case when v_method='cash' then null else trim(p_payment_reference) end,
+        updated_at=now()
+    where id=v_sale.order_id;
+
+  select id into v_payment_id from public.payments
+    where order_id=v_sale.order_id order by created_at desc limit 1;
+
+  update public.payments
+    set wallet_provider=case when v_method='cash' then null else v_wallet end,
+        cash_received=case when v_method='cash' then p_amount_received else null end,
+        change_given=v_change,
+        updated_at=now()
+    where id=v_payment_id;
+
+  return jsonb_build_object(
+    'order_id',v_sale.order_id,
+    'order_number',v_sale.order_number,
+    'txn_id',v_txn,
+    'receipt_no',v_receipt,
+    'total',v_sale.total,
+    'change_due',v_change,
+    'payment_method',v_method,
+    'wallet_provider',v_wallet,
+    'payment_reference',case when v_method='cash' then null else trim(p_payment_reference) end,
+    'cash_received',case when v_method='cash' then p_amount_received else null end
+  );
+end
+$function$;
+
+revoke all on function public.cashier_complete_sale_with_receipt(jsonb,text,numeric,text,text,text,text) from public, anon;
+grant execute on function public.cashier_complete_sale_with_receipt(jsonb,text,numeric,text,text,text,text) to authenticated;
+)::integer),0)+1
+    into v_order_seq
+    from public.orders
+    where order_number like 'FTW-O-'||to_char(v_day,'YYYYMMDD')||'-%'
+      and id<>v_sale.order_id;
+  update public.orders
+    set order_number='FTW-O-'||to_char(v_day,'YYYYMMDD')||'-'||lpad(v_order_seq::text,4,'0')
+    where id=v_sale.order_id;
 
   -- A per-day row lock makes the transaction and receipt counters concurrency-safe.
   insert into private.pos_receipt_counters(business_date,next_number)
