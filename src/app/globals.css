@@ -44,3 +44,29 @@
 /* Secondary direct-checkout action on customer product cards */
 .shop-add .shop-buy-now{margin-top:8px;background:#fff;color:var(--blue);border:1px solid var(--blue)}
 .shop-add .shop-buy-now:hover{background:#eff6ff}
+
+/* POS thermal receipt modal */
+.receipt-overlay{position:fixed;inset:0;z-index:1000;background:#0f172a88;display:flex;align-items:center;justify-content:center;padding:18px;overflow:auto}
+.receipt-dialog{width:min(100%,780px);max-height:96vh;overflow:auto;background:var(--card);color:var(--text);border-radius:16px;padding:20px;box-shadow:0 24px 80px #0004}
+.receipt-toolbar{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:18px}
+.receipt-toolbar h2{margin:0;font-size:18px}.receipt-toolbar p{margin:4px 0 0;color:var(--muted)}
+.receipt-width-switch{display:flex;gap:7px;flex-wrap:wrap}.receipt-width-switch button{border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--text);padding:9px 12px;font-weight:700;cursor:pointer}.receipt-width-switch button.active{background:var(--blue);border-color:var(--blue);color:#fff}
+.receipt-paper-wrap{display:flex;justify-content:center;padding:0 0 16px}
+.thermal-receipt{background:#fff;color:#111827;border:1px solid #cbd5e1;box-shadow:0 12px 30px #0f172a18;padding:22px 18px;font:12px/1.5 'Courier New',monospace;overflow-wrap:anywhere}
+.thermal-58{width:58mm;max-width:100%;padding:16px 10px;font-size:10px}
+.thermal-80{width:80mm;max-width:100%;padding:22px 18px;font-size:12px}
+.receipt-center{text-align:center}.receipt-center strong{display:block;font-size:1.1em}.receipt-dash{border-top:1px dashed #64748b;margin:10px 0}.receipt-solid{border-top-style:solid}
+.receipt-pair{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;line-height:1.6}.receipt-pair> :last-child{text-align:right;overflow-wrap:anywhere}
+.receipt-items-head,.receipt-item-main{display:grid;grid-template-columns:minmax(0,1fr) 28px minmax(65px,auto);gap:5px;align-items:start}.receipt-items-head{padding-bottom:6px;border-bottom:1px dotted #94a3b8}.receipt-item{padding:6px 0;border-bottom:1px dotted #cbd5e1}.receipt-item-main> :nth-child(2){text-align:center}.receipt-item-main> :last-child{text-align:right}.receipt-item-meta{font-size:.9em;margin-top:2px;overflow-wrap:anywhere}.receipt-total{font-size:1.08em;margin-top:5px}.receipt-barcode{display:grid;justify-items:center;gap:2px;margin:8px 0}.receipt-barcode svg{max-width:100%;height:38px}.receipt-barcode small{font-size:9px}.receipt-footer{margin-top:10px;font-size:.95em}.receipt-actions{display:flex;justify-content:center;gap:9px}.receipt-close{background:var(--card);color:var(--text);border:1px solid var(--line)}
+/* Print only the thermal receipt; keep it black on white in every theme. */
+@media print{
+ @page{margin:0;size:auto}
+ body{background:#fff!important;color:#000!important}
+ body *{visibility:hidden!important}
+ #pos-print-receipt,#pos-print-receipt *{visibility:visible!important}
+ #pos-print-receipt{position:absolute!important;left:0!important;top:0!important;margin:0!important;border:0!important;box-shadow:none!important;color:#000!important;background:#fff!important}
+ .thermal-58{width:58mm!important;max-width:none!important}
+ .thermal-80{width:80mm!important;max-width:none!important}
+ .receipt-overlay,.receipt-dialog,.receipt-paper-wrap{position:static!important;display:block!important;overflow:visible!important;background:#fff!important;padding:0!important;margin:0!important;box-shadow:none!important}
+ .receipt-toolbar,.receipt-actions{display:none!important}
+}
