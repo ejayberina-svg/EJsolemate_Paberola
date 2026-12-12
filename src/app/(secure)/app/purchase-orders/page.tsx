@@ -2,6 +2,7 @@ import {revalidatePath} from 'next/cache';
 import {requireRoles} from '@/lib/auth';
 import {ROLE} from '@/lib/roles';
 import {createClient} from '@/lib/supabase/server';
+import PurchaseOrderForm from './purchase-order-form';
 async function createPO(formData:FormData){
  'use server';await requireRoles([ROLE.MANAGER]);const db=await createClient();
  const quantity=Number(formData.get('quantity')),cost=Number(formData.get('unit_cost')),expected=String(formData.get('expected_at')||'');
@@ -41,22 +42,12 @@ export default async function PurchaseOrdersPage(){
  let q=db.from('purchase_orders').select('id,po_number,branch_id,status,expected_at,created_at,suppliers(supplier_name),purchase_order_items(product_id,quantity_ordered,quantity_received,unit_cost,products(name),product_sizes(size_label),product_colorways(color_name))').order('created_at',{ascending:false});
  if(profile.role_id===ROLE.STAFF&&profile.branch_id)q=q.eq('branch_id',profile.branch_id);
  if(profile.role_id===ROLE.SUPPLIER){const {data:s}=await db.from('suppliers').select('id').eq('user_id',profile.user_id).maybeSingle();q=q.eq('supplier_id',s?.id||'');}
- const [{data:orders,error},{data:suppliers},{data:branches},{data:products},{data:sizes},{data:colors}]=await Promise.all([q,db.from('suppliers').select('id,supplier_name').eq('status','active').order('supplier_name'),db.from('branches').select('branch_id,branch_name').eq('status','active'),db.from('products').select('id,name').eq('status','active').order('name'),db.from('product_sizes').select('id,product_id,size_label').order('sort_order'),db.from('product_colorways').select('id,product_id,color_name').order('color_name')]);
+ const [{data:orders,error},{data:suppliers},{data:branches},{data:products},{data:sizes},{data:colors},{data:stock}]=await Promise.all([q,db.from('suppliers').select('id,supplier_name').eq('status','active').order('supplier_name'),db.from('branches').select('branch_id,branch_name').eq('status','active').eq('org_id',profile.org_id),db.from('products').select('id,name').eq('status','active').eq('org_id',profile.org_id).order('name'),db.from('product_sizes').select('id,product_id,size_label').order('sort_order'),db.from('product_colorways').select('id,product_id,color_name').order('color_name'),db.from('inventory').select('branch_id,product_id,colorway_id,size_id,quantity')]);
  const manager=profile.role_id===ROLE.MANAGER,staff=profile.role_id===ROLE.STAFF,supplier=profile.role_id===ROLE.SUPPLIER;
  return <>
  <div className="page-head"><div><h1>{supplier?'Supplier Portal':'Purchase Orders'}</h1><p className="muted">{supplier?'Review orders assigned to your supplier account and update delivery progress.':'Create, send, and receive supplier purchase orders.'}</p></div><span className="badge">{manager?'Manager':staff?'Assigned branch staff':'Supplier portal'}</span></div>
  {manager&&<section className="panel"><h2>Create purchase order</h2><p className="muted small">One product-size-color variant per purchase order. Receiving adds the accepted quantity to branch inventory automatically.</p>
- <form action={createPO} className="form">
- <label className="field">Supplier<select name="supplier_id" required>{suppliers?.map(s=><option key={s.id} value={s.id}>{s.supplier_name}</option>)}</select></label>
- <label className="field">Destination branch<select name="branch_id" required>{branches?.map(b=><option key={b.branch_id} value={b.branch_id}>{b.branch_name}</option>)}</select></label>
- <label className="field">Product<select name="product_id" required>{products?.map(p=><option key={p.id} value={p.id}>{p.id} · {p.name}</option>)}</select></label>
- <label className="field">Size<select name="size_id" required>{sizes?.map(s=><option key={s.id} value={s.id}>{s.product_id} · {s.size_label}</option>)}</select></label>
- <label className="field">Colorway<select name="colorway_id" required>{colors?.map(c=><option key={c.id} value={c.id}>{c.product_id} · {c.color_name}</option>)}</select></label>
- <label className="field">Quantity<input name="quantity" type="number" min="1" defaultValue="10" required/></label>
- <label className="field">Unit cost (₱)<input name="unit_cost" type="number" min="0" step=".01" defaultValue="0" required/></label>
- <label className="field">Expected delivery<input name="expected_at" type="date"/></label>
- <label className="field" style={{gridColumn:'1/-1'}}>Notes<input name="notes" placeholder="Supplier instructions or delivery notes"/></label>
- <div style={{gridColumn:'1/-1'}}><button className="btn" type="submit" disabled={!suppliers?.length||!products?.length||!sizes?.length||!colors?.length}>Create draft purchase order</button></div></form></section>}
+ <PurchaseOrderForm action={createPO} suppliers={suppliers||[]} branches={branches||[]} products={products||[]} sizes={sizes||[]} colors={colors||[]} stock={stock||[]}/></section>}
  <section className="panel"><h2>Purchase order register</h2>{error?<p className="error">{error.message}</p>:!orders?.length?<div className="empty">No purchase orders found for this account.</div>:<div className="table-wrap"><table><thead><tr><th>PO number</th><th>Supplier</th><th>Branch</th><th>Ordered variant</th><th>Qty</th><th>Received</th><th>Expected</th><th>Status</th><th>Action</th></tr></thead><tbody>{orders.map((p:any)=>{const item=p.purchase_order_items?.[0];return <tr key={p.id}><td><strong>{p.po_number}</strong></td><td>{p.suppliers?.supplier_name||'—'}</td><td>{p.branch_id}</td><td>{item?.products?.name||item?.product_id||'—'}<div className="small muted">{item?.product_colorways?.color_name||''} · {item?.product_sizes?.size_label||''}</div></td><td>{item?.quantity_ordered??'—'}</td><td>{item?.quantity_received??0}</td><td>{p.expected_at?new Date(p.expected_at).toLocaleDateString('en-PH'):'—'}</td><td><span className="badge">{p.status}</span></td><td>
  {manager&&p.status==='draft'&&<form action={sendPO}><input type="hidden" name="id" value={p.id}/><button className="btn" type="submit">Submit PO</button></form>}
  {manager&&p.status==='pending'&&<form action={approvePO}><input type="hidden" name="id" value={p.id}/><button className="btn" type="submit">Approve</button></form>}
