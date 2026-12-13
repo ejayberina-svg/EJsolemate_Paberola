@@ -6,7 +6,20 @@ const number=(v:unknown)=>Number(v??0).toLocaleString('en-PH');
 const money=(v:unknown)=>'₱'+Number(v??0).toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2});
 type Period={year:number;month?:string;order_count:number;completed_count:number;pending_count:number;cancelled_count:number;completed_revenue:number};
 // Operational records and synthetic records remain separate; only their reporting totals are combined.
-async function CombinedAllTime({db,historical}:{db:any;historical:any}){
+async function CombinedAllTime({db,historical,args}:{db:any;historical:any;args:ReturnType<typeof retailArgs>}){
+ const shared=await db.rpc('steps_manager_combined_report',args);
+ const filtered=args.p_branch!=='all'||Boolean(args.p_year||args.p_from||args.p_to);
+ if(!shared.error&&shared.data){
+  const s=shared.data;
+  const cards=[['Total orders',number(s.order_count)],['Completed orders',number(s.completed_orders)],['Pending orders',number(s.pending_orders)],['Cancelled orders',number(s.cancelled_orders)],['Combined completed revenue',money(s.completed_revenue)],['Completion rate',Number(s.completion_rate).toFixed(2)+'%'],['Average completed order',money(s.average_completed_order)],['Combined POS revenue',money(s.pos_revenue)],['Combined online revenue',money(s.online_revenue)]];
+  const scope=[args.p_branch==='all'?'All branches':args.p_branch,args.p_year||'All years',args.p_from||args.p_to?[args.p_from||'Beginning',args.p_to||'Present'].join(' – '):null].filter(Boolean).join(' · ');
+  return <section className="panel" aria-label="Combined demonstration results"><div className="page-head"><div><h2>Combined demonstration results</h2><p className="muted">{scope} · Simulated and actual orders</p></div><span className="badge">Includes simulated data</span></div><section className="grid analytics-kpis">{cards.map(([label,value])=><article className="stat-card" key={label}><div className="label">{label}</div><div className="value">{value}</div></article>)}</section><p className="small muted">{number(s.historical_order_count)} simulated orders + {number(s.actual_order_count)} actual orders. Not actual financial revenue. <Link href="/app?view=actual">Actual-only sales</Link>.</p></section>;
+ }
+ // Allow the existing all-time preview before the reviewed database migration is activated.
+ // Do not mask permission, connection or other database errors.
+ if(shared.error?.code!=='PGRST202'&&shared.error?.code!=='42883')return <section className="panel"><h2>Combined demonstration results</h2><p className="error">Combined reporting is unavailable. Please contact the organization manager.</p></section>;
+ if(filtered)return <section className="panel"><h2>Combined demonstration results</h2><p className="muted">Filtered combined figures require the reviewed database update. Reset filters to view the current all-time preview. Historical filters below remain available.</p></section>;
+
  const count=(statuses?:string[])=>{
   let q=db.from('orders').select('id',{count:'exact',head:true}).eq('org_id','ORG-002');
   if(statuses)q=q.in('status',statuses);
@@ -27,11 +40,9 @@ async function CombinedAllTime({db,historical}:{db:any;historical:any}){
 export default async function RetailSpecAnalytics({db,params,report=false}:{db:any;params:RetailParams;report?:boolean}){
  const args=retailArgs(params);
  const [{data,error},{data:proc,error:procError}]=await Promise.all([db.rpc('steps_retail_history',{p_kind:'summary',p_page:1,...args}),db.rpc('steps_retail_history',{p_kind:'procurement',p_page:1,...args})]);
- const filtered=args.p_branch!=='all'||Boolean(args.p_year||args.p_from||args.p_to);
- const allTime=filtered?await db.rpc('steps_retail_history',{p_kind:'summary',p_page:1,p_branch:'all',p_year:null,p_from:null,p_to:null}):{data,error};
  const yearly=(data?.yearly||[]) as Period[],monthly=(data?.monthly||[]) as Period[],max=Math.max(1,...monthly.map(m=>Number(m.completed_revenue)));
  const completed=Number(data?.completed_orders||0),revenue=Number(data?.completed_revenue||0);
- return <><CombinedAllTime db={db} historical={allTime.error?null:allTime.data}/><section className="panel" style={{marginBottom:24}}><div className="page-head"><div><h2>Big Data business results · Retail specification</h2><p className="muted">January 2024 – December 2026 · through 13 December 2026 · synthetic / demonstration.</p></div><span className="badge">Synthetic</span></div>
+ return <><CombinedAllTime db={db} historical={error?null:data} args={args}/><section className="panel" style={{marginBottom:24}}><div className="page-head"><div><h2>Big Data business results · Retail specification</h2><p className="muted">January 2024 – December 2026 · through 13 December 2026 · synthetic / demonstration.</p></div><span className="badge">Synthetic</span></div>
  <p className="small muted">Not actual payments, balances, or inventory. <Link href="/app?view=actual">Actual sales</Link> · <Link href={report?'/app/reports?dataset=legacy':'/app?view=legacy'}>Legacy 100,000-order dataset</Link></p>
  <form action={report?'/app/reports':'/app'} method="get" className="analytics-dates" style={{display:'flex',flexWrap:'wrap',gap:12,marginBottom:16}}>{report?<input type="hidden" name="history" value={params.history||'orders'}/>:<input type="hidden" name="view" value="demo"/>}<label>Year<select name="year" defaultValue={args.p_year??'all'}><option value="all">All 3 years</option>{[2024,2025,2026].map(y=><option key={y} value={y}>{y}</option>)}</select></label><label>Branch<select name="branch" defaultValue={args.p_branch}><option value="all">All branches</option><option value="BRN-004">BRN-004 · Steps Main</option><option value="BRN-005">BRN-005 · Steps Branch 2</option></select></label><label>From<input type="date" name="from" min="2024-01-01" max="2026-12-31" defaultValue={args.p_from||''}/></label><label>To<input type="date" name="to" min="2024-01-01" max="2026-12-31" defaultValue={args.p_to||''}/></label><button type="submit" className="btn">Apply filters</button><Link href={report?'/app/reports':'/app?view=demo'} className="btn">Reset</Link></form>
  {error||!data?<p className="error">Historical results unavailable: {error?.message||'No data returned'}</p>:<><section className="grid analytics-kpis">{[['Historical orders',number(data.order_count)],['Completed orders',number(completed)],['Simulated completed revenue',money(revenue)],['Simulated POS revenue',money(data.pos_revenue)],['Simulated online revenue',money(data.online_revenue)],['Average completed order',money(completed?revenue/completed:0)],['Units sold',number(data.units_sold)],['Cancelled orders',number(data.cancelled_orders)],['Pending orders',number(data.pending_orders)]].map(([label,value])=><article className="stat-card" key={label}><div className="label">{label}</div><div className="value">{value}</div></article>)}</section>
