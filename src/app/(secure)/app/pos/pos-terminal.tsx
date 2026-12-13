@@ -8,7 +8,10 @@ type Wallet='GCash'|'Maya'|'QR Ph';
 
 export default function PosTerminal({variants}:{variants:Variant[]}){
  const router=useRouter();
- const [selected,setSelected]=useState(variants[0]?.key||'');
+ const [search,setSearch]=useState('');
+ const [product,setProduct]=useState('');
+ const [color,setColor]=useState('');
+ const [selected,setSelected]=useState('');
  const [qty,setQty]=useState(1);
  const [cart,setCart]=useState<{variant:Variant;quantity:number}[]>([]);
  const [cash,setCash]=useState('');
@@ -19,10 +22,16 @@ export default function PosTerminal({variants}:{variants:Variant[]}){
  const [receipt,setReceipt]=useState<ReceiptData|null>(null);
  const [saving,setSaving]=useState(false);
  const [error,setError]=useState('');
- const chosen=variants.find(v=>v.key===selected);
+ const matches=variants.filter(v=>[v.name,v.product_id,v.color,v.size,v.key].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
+ const products=[...new Map(matches.map(v=>[v.product_id,v.name])).entries()].sort((a,b)=>a[1].localeCompare(b[1]));
+ const colors=[...new Map(matches.filter(v=>v.product_id===product).map(v=>[v.colorway_id,v.color])).entries()].sort((a,b)=>a[1].localeCompare(b[1]));
+ const sizes=matches.filter(v=>v.product_id===product&&v.colorway_id===color).sort((a,b)=>a.size.localeCompare(b.size,undefined,{numeric:true}));
+ const chosen=sizes.find(v=>v.key===selected);
+ const remaining=(v:Variant)=>Math.max(0,v.stock-(cart.find(x=>x.variant.key===v.key)?.quantity||0));
+ const available=chosen?remaining(chosen):0;
  const subtotal=useMemo(()=>cart.reduce((n,x)=>n+x.variant.price*x.quantity,0),[cart]);
  const received=Number(cash||0);
- const add=()=>{if(!chosen||!Number.isInteger(qty)||qty<1||qty>chosen.stock)return;setCart(prev=>{const found=prev.find(x=>x.variant.key===chosen.key);if(found)return prev.map(x=>x.variant.key===chosen.key?{...x,quantity:Math.min(chosen.stock,x.quantity+qty)}:x);return [...prev,{variant:chosen,quantity:qty}];});};
+ const add=()=>{if(!chosen||!Number.isInteger(qty)||qty<1||qty>available)return;setCart(prev=>{const found=prev.find(x=>x.variant.key===chosen.key);if(found)return prev.map(x=>x.variant.key===chosen.key?{...x,quantity:Math.min(chosen.stock,x.quantity+qty)}:x);return [...prev,{variant:chosen,quantity:qty}];});};
  const items=cart.map(x=>({product_id:x.variant.product_id,colorway_id:x.variant.colorway_id,size_id:x.variant.size_id,quantity:x.quantity}));
 
  async function submit(e:React.FormEvent<HTMLFormElement>){
@@ -52,9 +61,13 @@ export default function PosTerminal({variants}:{variants:Variant[]}){
  return <>
  <div className="pos-layout">
  <section className="panel"><h2>Select footwear</h2>{!variants.length?<div className="empty">There is no unreserved stock available in your assigned branch.</div>:<>
- <label className="field">Product / variant<select value={selected} onChange={e=>setSelected(e.target.value)}>{variants.map(v=><option key={v.key} value={v.key}>{v.name} · {v.color} · {v.size} · {v.stock} available</option>)}</select></label>
- <div className="form"><label className="field">Quantity<input type="number" min="1" max={chosen?.stock||1} value={qty} onChange={e=>setQty(Number(e.target.value))}/></label><div className="field"><label>Unit price</label><div className="value">₱{(chosen?.price||0).toLocaleString('en-PH',{minimumFractionDigits:2})}</div></div></div>
- <button className="btn" type="button" onClick={add} disabled={!chosen||qty<1||qty>chosen.stock}>Add item to sale</button></>}</section>
+ <label className="field">Search footwear<input value={search} placeholder="Name, product code, color or size" onChange={e=>{setSearch(e.target.value);setProduct('');setColor('');setSelected('');setQty(1);}}/></label>
+ <label className="field">Product<select value={product} onChange={e=>{setProduct(e.target.value);setColor('');setSelected('');setQty(1);}}><option value="">Select product</option>{products.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
+ <label className="field">Colorway<select disabled={!product} value={color} onChange={e=>{setColor(e.target.value);setSelected('');setQty(1);}}><option value="">Select color</option>{colors.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
+ <label className="field">Size<select disabled={!color} value={selected} onChange={e=>{setSelected(e.target.value);setQty(1);}}><option value="">Select size</option>{sizes.map(v=><option key={v.key} value={v.key} disabled={remaining(v)===0}>{v.size} · {remaining(v)} available</option>)}</select></label>
+ {chosen&&<p className="small muted">{available} units available for this sale</p>}
+ <div className="form"><label className="field">Quantity<input type="number" min="1" max={available||1} value={qty} onChange={e=>setQty(Number(e.target.value))}/></label><div className="field"><label>Unit price</label><div className="value">₱{(chosen?.price||0).toLocaleString('en-PH',{minimumFractionDigits:2})}</div></div></div>
+ <button className="btn" type="button" onClick={add} disabled={!chosen||!Number.isInteger(qty)||qty<1||qty>available}>Add item to sale</button></>}</section>
  <section className="panel"><h2>Current sale</h2>{!cart.length?<div className="empty">No items in this sale yet.</div>:<div className="table-wrap"><table><thead><tr><th>Item</th><th>Qty</th><th>Price</th><th>Total</th><th></th></tr></thead><tbody>{cart.map(x=><tr key={x.variant.key}><td>{x.variant.name}<div className="small muted">{x.variant.color} · {x.variant.size}</div></td><td>{x.quantity}</td><td>₱{x.variant.price.toLocaleString('en-PH',{minimumFractionDigits:2})}</td><td>₱{(x.variant.price*x.quantity).toLocaleString('en-PH',{minimumFractionDigits:2})}</td><td><button type="button" className="btn" onClick={()=>setCart(prev=>prev.filter(y=>y.variant.key!==x.variant.key))}>Remove</button></td></tr>)}</tbody></table></div>}
  <div className="pos-summary"><div><span>Subtotal</span><strong>₱{subtotal.toLocaleString('en-PH',{minimumFractionDigits:2})}</strong></div>{method==='cash'&&<div><span>Change due</span><strong>₱{Math.max(0,received-subtotal).toLocaleString('en-PH',{minimumFractionDigits:2})}</strong></div>}</div>
  <form onSubmit={submit} className="form">
