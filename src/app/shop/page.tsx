@@ -40,6 +40,8 @@ export default async function ShopPage(){
  const {data:account}=user?await db.from('profiles').select('role_id').eq('user_id',user.id).maybeSingle():{data:null};
  const isCustomer=account?.role_id==='ROL-006';
  const imageRows=(images||[]).map(im=>({...im,url:db.storage.from('product-images').getPublicUrl(im.storage_path).data.publicUrl}));
+ const activeIds=new Set((products||[]).map(p=>p.id));
+ const heroImage=imageRows.find(im=>im.is_primary&&activeIds.has(im.product_id))??imageRows.find(im=>activeIds.has(im.product_id));
 
  return <main className="shop-page"><header className="shop-header"><div className="brand">SOLE<span>MATE</span> by PABEROLA</div><nav><ThemeToggle/>
   {user?(
@@ -53,8 +55,8 @@ export default async function ShopPage(){
   )}
   <Link className="btn" href={user?(isCustomer?'/app/cart':'/app'):'/login'}>{user&&!isCustomer?'Dashboard':'My Cart'}</Link>
  </nav></header>
- <section className="shop-hero"><p className="small">PABEROLA STEPS · FOOTWEAR</p><h1>Every Step. Every Style.</h1><p>Find your next pair. Explore footwear for everyday comfort and personal style.</p></section>
- {error?<p className="error">{error.message}</p>:!products?.length?<div className="empty">The catalog is being prepared. Please check back soon.</div>:<section className="shop-grid">{products.map(p=>{
+ <section className="shop-hero" aria-label="SOLEMATE featured footwear"><div className="shop-hero-copy"><p className="small">PABEROLA STEPS · FOOTWEAR</p><h1>Every Step. Every Style.</h1><p>Find your next pair. Explore footwear for everyday comfort and personal style.</p>{products?.length?<a className="btn" href="#catalog">Shop footwear</a>:null}</div><div className="shop-hero-visual">{heroImage?<img src={heroImage.url} alt={heroImage.alt_text||products?.find(p=>p.id===heroImage.product_id)?.name||"Featured SOLEMATE footwear"} fetchPriority="high"/>:<span>SOLEMATE by PABEROLA</span>}</div></section>
+ {error?<p className="error">{error.message}</p>:!products?.length?<div className="empty">The catalog is being prepared. Please check back soon.</div>:<section id="catalog" className="shop-grid">{products.map(p=>{
   const ps=(sizes||[]).filter(s=>s.product_id===p.id);
   const pc=(colors||[]).filter(c=>c.product_id===p.id);
   const pi=imageRows.filter(im=>im.product_id===p.id);
