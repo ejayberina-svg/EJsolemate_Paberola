@@ -2,6 +2,7 @@ import Link from 'next/link';
 import {requireRoles} from '@/lib/auth';
 import {ROLE} from '@/lib/roles';
 import {createClient} from '@/lib/supabase/server';
+import {readAll} from '@/lib/supabase/read-all';
 import OnlineOrdersDashboard from './online-orders-dashboard';
 
 export const dynamic='force-dynamic';
@@ -14,17 +15,16 @@ export default async function OrdersPage(){
  const cashier=profile.role_id===ROLE.CASHIER;
  const customer=profile.role_id===ROLE.CUSTOMER;
 
- let q=db.from('orders').select('id,order_number,txn_id,receipt_no,source,channel,status,fulfillment_status,payment_status,payment_method,payment_reference,ewallet_provider,delivery_method,total,subtotal,discount,delivery_address,created_at,branch_id,customer_name,customer_phone,created_by,courier,tracking_number,order_status_history(new_status,note,created_at),order_items(product_name,color_name,size_label,quantity,unit_price,line_total),payments(provider,wallet_provider,provider_reference,cash_received,change_given,status)').order('created_at',{ascending:false}).limit(250);
+ const customerResult=customer?await db.from('customers').select('id').eq('user_id',profile.user_id).maybeSingle():null;
+ const query=(from:number,to:number)=>{let q=db.from('orders').select('id,order_number,txn_id,receipt_no,source,channel,status,fulfillment_status,payment_status,payment_method,payment_reference,ewallet_provider,delivery_method,total,subtotal,discount,delivery_address,created_at,branch_id,customer_name,customer_phone,created_by,courier,tracking_number,order_status_history(new_status,note,created_at),order_items(product_name,color_name,size_label,quantity,unit_price,line_total),payments(provider,wallet_provider,provider_reference,cash_received,change_given,status)').order('created_at',{ascending:false}).order('id').range(from,to);
  if(staff)q=q.eq('branch_id',profile.branch_id||'__unassigned__').eq('source','online');
  else if(manager)q=q.eq('org_id',profile.org_id).eq('source','online');
  else if(cashier&&profile.branch_id)q=q.eq('branch_id',profile.branch_id).eq('source','pos');
- if(customer){
-  const {data:c}=await db.from('customers').select('id').eq('user_id',profile.user_id).maybeSingle();
-  q=q.eq('customer_id',c?.id||'');
- }
+ if(customer)q=q.eq('customer_id',customerResult?.data?.id||'00000000-0000-0000-0000-000000000000');
+ return q;};
 
  const [{data,error},{data:branches}]=await Promise.all([
-  q,
+  readAll<any>(query),
   db.from('branches').select('branch_id,branch_name').eq('org_id',profile.org_id)
  ]);
 
