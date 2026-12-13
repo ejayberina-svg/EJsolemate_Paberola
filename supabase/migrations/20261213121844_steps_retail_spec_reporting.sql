@@ -1,0 +1,49 @@
+
+create or replace view retail_history.order_metrics with (security_invoker=true) as select o.*,coalesce(i.units,0) units_sold from retail_history.orders o left join (select order_id,sum(quantity) units from retail_history.order_items group by order_id) i on i.order_id=o.id;
+create or replace view retail_history.record_rows with (security_invoker=true) as
+select 'orders'::text as kind,o.sale_date as record_date,o.branch_id,o.order_number as sort_id,to_jsonb(o) as payload from retail_history.orders o
+union all select 'order_items',o.sale_date,o.branch_id,o.order_number||'-'||i.line_no,to_jsonb(i)||jsonb_build_object('order_number',o.order_number,'created_at',o.created_at,'branch_id',o.branch_id,'product_name',v.product_name,'category',v.category,'color_name',v.color_name,'size_label',v.size_label) from retail_history.order_items i join retail_history.orders o on o.id=i.order_id join retail_history.variants v on v.id=i.variant_id
+union all select 'payments',o.sale_date,o.branch_id,o.order_number,to_jsonb(p)||jsonb_build_object('order_number',o.order_number,'branch_id',o.branch_id) from retail_history.payments p join retail_history.orders o on o.id=p.order_id
+union all select 'payment_logs',o.sale_date,o.branch_id,p.log_code,to_jsonb(p)||jsonb_build_object('order_number',o.order_number,'branch_id',o.branch_id) from retail_history.payment_logs p join retail_history.orders o on o.id=p.order_id
+union all select 'stock_movements',(m.created_at at time zone 'Asia/Manila')::date,m.branch_id,m.movement_code,to_jsonb(m)||jsonb_build_object('order_number',coalesce(o.order_number,m.purchase_order_id),'product_id',v.product_id,'product_name',v.product_name,'color_name',v.color_name,'size_label',v.size_label) from retail_history.stock_movements m join retail_history.variants v on v.id=m.variant_id left join retail_history.orders o on o.id=m.order_id
+union all select 'purchase_orders',p.month,p.branch_id,p.po_number,to_jsonb(p)||jsonb_build_object('supplier_name',s.supplier_name,'quantity_received',coalesce(i.units,0),'total_cost',coalesce(i.cost,0)) from retail_history.purchase_orders p join retail_history.suppliers s on s.supplier_code=p.supplier_code left join (select purchase_order_id,sum(quantity_received) units,sum(quantity_ordered*unit_cost) cost from retail_history.purchase_order_items group by 1) i on i.purchase_order_id=p.po_number
+union all select 'purchase_order_items',p.month,p.branch_id,p.po_number||'-'||i.variant_id,to_jsonb(i)||jsonb_build_object('po_number',p.po_number,'created_at',p.created_at,'branch_id',p.branch_id,'product_name',v.product_name,'color_name',v.color_name,'size_label',v.size_label,'total_cost',i.quantity_ordered*i.unit_cost) from retail_history.purchase_order_items i join retail_history.purchase_orders p on p.po_number=i.purchase_order_id join retail_history.variants v on v.id=i.variant_id
+union all select 'customers',null::date,null::text,c.customer_code,to_jsonb(c) from retail_history.customers c
+union all select 'suppliers',null::date,null::text,s.supplier_code,to_jsonb(s) from retail_history.suppliers s
+union all select 'variants',null::date,v.branch_id,v.id::text,to_jsonb(v) from retail_history.variants v;
+revoke all on retail_history.order_metrics,retail_history.record_rows from public,anon,authenticated,super_admin_reader;
+grant select on retail_history.order_metrics,retail_history.record_rows to super_admin_reader;
+create or replace function private.steps_retail_history(p_kind text default 'summary',p_page integer default 1,p_branch text default 'all',p_from date default null,p_to date default null,p_year integer default null)
+returns jsonb language plpgsql stable security definer set search_path='' as $fn$
+declare lo date:=greatest(date '2024-01-01',coalesce(p_from,date '2024-01-01')); hi date:=least(date '2026-12-31',coalesce(p_to,date '2026-12-31')); pg int:=least(10000,greatest(1,coalesce(p_page,1))); result jsonb; n bigint; rows jsonb;
+begin
+ if auth.uid() is null then raise exception 'Reporting access not authorized' using errcode='42501'; end if;
+ if private.current_role() is distinct from 'ROL-002' or private.current_org() is distinct from 'ORG-002' then perform private.steps_super_admin_report(); end if;
+ if p_branch is null or p_branch not in ('all','BRN-004','BRN-005') then raise exception 'Invalid branch'; end if;
+ if p_year is not null then if p_year not in (2024,2025,2026) then raise exception 'Invalid year'; end if; lo:=greatest(lo,make_date(p_year,1,1)); hi:=least(hi,make_date(p_year,12,31)); end if;
+ if p_kind='summary' then
+  with selected as (select * from retail_history.order_metrics o where o.sale_date between lo and hi and (p_branch='all' or o.branch_id=p_branch)),
+  monthly as (select date_trunc('month',sale_date)::date as month,count(*) order_count,count(*) filter(where status='Completed') completed_count,count(*) filter(where status='Cancelled') cancelled_count,count(*) filter(where status='Pending') pending_count,coalesce(sum(total) filter(where status='Completed'),0) completed_revenue,coalesce(sum(total) filter(where status='Completed' and source='pos'),0) pos_revenue,coalesce(sum(total) filter(where status='Completed' and source='online'),0) online_revenue,coalesce(sum(total) filter(where status='Completed' and payment_method='E-wallet'),0) ewallet_revenue,coalesce(sum(total) filter(where status='Completed' and payment_method<>'E-wallet'),0) cash_revenue,coalesce(sum(units_sold) filter(where status='Completed'),0) units_sold from selected group by 1),
+  yearly as (select extract(year from sale_date)::int as year,count(*) order_count,count(*) filter(where status='Completed') completed_count,count(*) filter(where status='Cancelled') cancelled_count,count(*) filter(where status='Pending') pending_count,coalesce(sum(total) filter(where status='Completed'),0) completed_revenue from selected group by 1)
+  select jsonb_build_object('dataset','Retail specification 2024-2026','data_origin','Synthetic','from',lo,'to',hi,'branch',p_branch,'order_count',count(*),'completed_orders',count(*) filter(where status='Completed'),'cancelled_orders',count(*) filter(where status='Cancelled'),'pending_orders',count(*) filter(where status='Pending'),'completed_revenue',coalesce(sum(total) filter(where status='Completed'),0),'pos_revenue',coalesce(sum(total) filter(where status='Completed' and source='pos'),0),'online_revenue',coalesce(sum(total) filter(where status='Completed' and source='online'),0),'units_sold',coalesce(sum(units_sold) filter(where status='Completed'),0),'monthly',(select coalesce(jsonb_agg(to_jsonb(m) order by m.month),'[]'::jsonb) from monthly m),'yearly',(select coalesce(jsonb_agg(to_jsonb(y) order by y.year),'[]'::jsonb) from yearly y)) into result from selected;
+  return result;
+ elsif p_kind='procurement' then
+   select jsonb_build_object('data_origin','Synthetic','purchase_orders',count(distinct p.po_number),'supplier_count',count(distinct p.supplier_code),'line_items',count(i.variant_id),'units_received',coalesce(sum(i.quantity_received),0),'procurement_cost',coalesce(sum(i.quantity_received*i.unit_cost),0)) into result from retail_history.purchase_orders p left join retail_history.purchase_order_items i on i.purchase_order_id=p.po_number where p.month between lo and hi and (p_branch='all' or p.branch_id=p_branch);
+   return result;
+ elsif p_kind in ('orders','order_items','payments','payment_logs','stock_movements','purchase_orders','purchase_order_items','customers','suppliers','variants') then
+   select count(*) into n from retail_history.record_rows r where r.kind=p_kind and (r.record_date is null or r.record_date between lo and hi) and (p_branch='all' or r.branch_id is null or r.branch_id=p_branch);
+   select coalesce(jsonb_agg(t.payload order by t.record_date desc nulls last,t.sort_id),'[]'::jsonb) into rows from (select r.record_date,r.sort_id,r.payload from retail_history.record_rows r where r.kind=p_kind and (r.record_date is null or r.record_date between lo and hi) and (p_branch='all' or r.branch_id is null or r.branch_id=p_branch) order by r.record_date desc nulls last,r.sort_id limit 50 offset (pg-1)*50) t;
+   return jsonb_build_object('data_origin','Synthetic','page',pg,'page_size',50,'total',n,'rows',rows);
+ else raise exception 'Invalid historical dataset'; end if;
+end $fn$;
+revoke all on function private.steps_retail_history(text,integer,text,date,date,integer) from public,anon,authenticated;
+grant execute on function private.steps_retail_history(text,integer,text,date,date,integer) to authenticated;
+create or replace function public.steps_retail_history(p_kind text default 'summary',p_page integer default 1,p_branch text default 'all',p_from date default null,p_to date default null,p_year integer default null)
+returns jsonb language sql stable security invoker set search_path='' as $fn$ select private.steps_retail_history(p_kind,p_page,p_branch,p_from,p_to,p_year); $fn$;
+revoke all on function public.steps_retail_history(text,integer,text,date,date,integer) from public,anon,authenticated;
+grant execute on function public.steps_retail_history(text,integer,text,date,date,integer) to authenticated;
+create or replace function public.steps_super_admin_report()
+returns jsonb language sql stable security invoker set search_path='' as $fn$ select (r-'historical')||jsonb_build_object('legacy_historical',r->'historical','legacy_procurement',private.steps_procurement_report('summary',1),'historical',private.steps_retail_history('summary',1,'all',null,null,null),'procurement',private.steps_retail_history('procurement',1,'all',null,null,null)) from (select private.steps_super_admin_report() r) x; $fn$;
+revoke all on function public.steps_super_admin_report() from public,anon,authenticated;
+grant execute on function public.steps_super_admin_report() to authenticated;
+
