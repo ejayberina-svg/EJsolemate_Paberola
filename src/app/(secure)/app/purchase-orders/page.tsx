@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import {revalidatePath} from 'next/cache';
 import {requireRoles} from '@/lib/auth';
 import {ROLE} from '@/lib/roles';
@@ -46,6 +47,7 @@ export default async function PurchaseOrdersPage(){
  const manager=profile.role_id===ROLE.MANAGER,staff=profile.role_id===ROLE.STAFF,supplier=profile.role_id===ROLE.SUPPLIER;
  return <>
  <div className="page-head"><div><h1>{supplier?'Supplier Portal':'Purchase Orders'}</h1><p className="muted">{supplier?'Review orders assigned to your supplier account and update delivery progress.':'Create, send, and receive supplier purchase orders.'}</p></div><span className="badge">{manager?'Manager':staff?'Assigned branch staff':'Supplier portal'}</span></div>
+ {manager&&<section className="panel"><h2>Historical purchasing</h2><p className="muted">The operational register below contains actual supplier orders only. Three-year modeled procurement is kept separate from live stock and payments.</p><Link className="btn" href="/app/reports?history=purchase_orders#historical-records">View synthetic purchase history</Link></section>}
  {manager&&<section className="panel"><h2>Create purchase order</h2><p className="muted small">One product-size-color variant per purchase order. Receiving adds the accepted quantity to branch inventory automatically.</p>
  <PurchaseOrderForm action={createPO} suppliers={suppliers||[]} branches={branches||[]} products={products||[]} sizes={sizes||[]} colors={colors||[]} stock={stock||[]}/></section>}
  <section className="panel"><h2>Purchase order register</h2>{error?<p className="error">{error.message}</p>:!orders?.length?<div className="empty">No purchase orders found for this account.</div>:<div className="table-wrap"><table><thead><tr><th>PO number</th><th>Supplier</th><th>Branch</th><th>Ordered variant</th><th>Qty</th><th>Received</th><th>Expected</th><th>Status</th><th>Action</th></tr></thead><tbody>{orders.map((p:any)=>{const item=p.purchase_order_items?.[0];return <tr key={p.id}><td><strong>{p.po_number}</strong></td><td>{p.suppliers?.supplier_name||'—'}</td><td>{p.branch_id}</td><td>{item?.products?.name||item?.product_id||'—'}<div className="small muted">{item?.product_colorways?.color_name||''} · {item?.product_sizes?.size_label||''}</div></td><td>{item?.quantity_ordered??'—'}</td><td>{item?.quantity_received??0}</td><td>{p.expected_at?new Date(p.expected_at).toLocaleDateString('en-PH'):'—'}</td><td><span className="badge">{p.status}</span></td><td>

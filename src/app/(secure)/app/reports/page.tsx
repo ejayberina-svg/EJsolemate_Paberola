@@ -4,6 +4,7 @@ import {ROLE} from '@/lib/roles';
 import {createClient} from '@/lib/supabase/server';
 import HistoricalAnalytics from '../historical-analytics';
 import ActualSales from '../actual-sales';
+import ProcurementAnalytics from '../procurement-analytics';
 
 export const dynamic='force-dynamic';
 const datasets={
@@ -14,15 +15,18 @@ const datasets={
  stock_movements:{label:'Stock movements',columns:{order_number:'Order',created_at:'Date',branch_id:'Branch',product_id:'Product ID',product_name:'Product',color_name:'Color',size_label:'Size',movement_type:'Movement',quantity_delta:'Quantity change'}},
  order_status_history:{label:'Fulfillment history',columns:{order_number:'Order',created_at:'Date',branch_id:'Branch',old_status:'Previous stage',new_status:'New stage'}},
  customers:{label:'Synthetic customers',columns:{customer_code:'Customer code',segment:'Segment',region:'Region'}},
+ purchase_orders:{label:'Synthetic purchase orders',columns:{po_number:'PO',created_at:'Created',branch_id:'Branch',supplier_name:'Supplier',status:'Status',received_at:'Received',quantity_received:'Units',total_cost:'Modeled cost'}},
+ purchase_order_items:{label:'Synthetic purchase items',columns:{po_number:'PO',created_at:'Date',branch_id:'Branch',product_name:'Product',color_name:'Color',size_label:'Size',quantity_ordered:'Ordered',quantity_received:'Received',unit_cost:'Unit cost',total_cost:'Modeled cost'}},
+ suppliers:{label:'Synthetic suppliers',columns:{supplier_code:'Code',supplier_name:'Supplier'}},
  variants:{label:'Product variants',columns:{branch_id:'Branch',product_id:'Product ID',product_name:'Product',category:'Category',brand:'Brand',color_name:'Color',size_label:'Size',retail_price:'Retail price',cost_price:'Cost price'}}
 } as const;
 type Kind=keyof typeof datasets;
 const number=(v:number)=>v.toLocaleString('en-PH');
 const peso=(v:number)=>'₱'+v.toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2});
-const moneyKeys=new Set(['total','amount','unit_price','line_total','retail_price','cost_price']);
+const moneyKeys=new Set(['total','amount','unit_price','line_total','retail_price','cost_price','unit_cost','total_cost']);
 function cell(key:string,value:unknown){
  if(value===null||value===undefined||value==='')return '—';
- if(key==='created_at')return new Date(String(value)).toLocaleString('en-PH',{timeZone:'Asia/Manila'});
+ if(key==='created_at'||key==='received_at')return new Date(String(value)).toLocaleString('en-PH',{timeZone:'Asia/Manila'});
  if(moneyKeys.has(key))return peso(Number(value));
  return String(value);
 }
@@ -33,13 +37,14 @@ export default async function ReportsPage({searchParams}:{searchParams:Promise<{
  const kind:Kind=params.history&&Object.prototype.hasOwnProperty.call(datasets,params.history)?params.history as Kind:'orders';
  const page=Math.min(10000,Math.max(1,Math.floor(Number(params.page)||1)));
  const db=await createClient();
- const {data:records,error:recordsError}=await db.rpc('manager_demo_records',{p_kind:kind,p_page:page});
+ const {data:records,error:recordsError}=await db.rpc(['purchase_orders','purchase_order_items','suppliers'].includes(kind)?'steps_procurement_report':'manager_demo_records',{p_kind:kind,p_page:page});
  const rows=(records?.rows||[]) as Record<string,unknown>[];
  const total=Number(records?.total||0),pages=Math.max(1,Math.ceil(total/50));
  const columns=Object.entries(datasets[kind].columns);
  return <>
  <div className="page-head"><div><h1>Reports</h1><p className="muted">Live Supabase source · historical demonstration data and actual business results are reported separately.</p></div><Link href="/app" className="btn">Dashboard</Link></div>
  <div className="data-nav"><a className="btn" href="#historical-records">Browse historical records</a><a className="data-secondary" href="#actual-sales">Actual business results</a></div><HistoricalAnalytics db={db} org={profile.org_id}/>
+ <ProcurementAnalytics db={db}/>
  <section className="panel" id="historical-records" style={{marginBottom:24}}>
  <div className="page-head"><div><h2>Historical record explorer</h2><p className="muted">Read-only synthetic records from Supabase. Not real transactions or inventory changes.</p></div><span className="badge">Synthetic / demonstration</span></div>
  <nav aria-label="Historical datasets" style={{display:'flex',flexWrap:'wrap',gap:8,marginBottom:16}}>{(Object.keys(datasets) as Kind[]).map(k=><Link key={k} href={historyUrl(k,1)} className="btn" aria-current={k===kind?'page':undefined} style={k===kind?{fontWeight:700,outline:'2px solid #2563eb'}:{}}>{datasets[k].label}</Link>)}</nav>

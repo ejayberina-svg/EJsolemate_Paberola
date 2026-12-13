@@ -1,0 +1,11 @@
+import DemoManagerInsights from './demo-manager-insights';
+const number=(n:number)=>n.toLocaleString('en-PH');
+const peso=(n:number)=>'₱'+n.toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2});
+export default async function DemoBusinessResults({db,org}:{db:any;org:string}){
+ const {data,error}=await db.from('analytics_demo_monthly').select('month,order_count,completed_count,cancelled_count,completed_revenue,pos_revenue,online_revenue,cash_revenue,ewallet_revenue,units_sold').eq('org_id',org).eq('data_origin','Synthetic').order('month');
+ if(error||!data?.length)return <section className="panel"><h2>Business results · Big Data</h2><p className="error">{error?'Historical results unavailable: '+error.message:'No synthetic results found.'}</p></section>;
+ const rows=data.map((r:any)=>({month:String(r.month),order_count:Number(r.order_count),completed_count:Number(r.completed_count),cancelled_count:Number(r.cancelled_count),completed_revenue:Number(r.completed_revenue),pos_revenue:Number(r.pos_revenue),online_revenue:Number(r.online_revenue),cash_revenue:Number(r.cash_revenue),ewallet_revenue:Number(r.ewallet_revenue),units_sold:Number(r.units_sold)}));
+ const sum=(key:'completed_count'|'completed_revenue'|'pos_revenue'|'online_revenue')=>rows.reduce((a:number,r:any)=>a+r[key],0);
+ return <><section className="panel data-section" id="demo-business-results"><div className="page-head"><div><h2>Business results · Big Data</h2><p className="muted">Three-year demonstration performance · calculated from the Supabase historical dataset.</p></div><span className="badge">Synthetic / demonstration</span></div>
+ <section className="grid analytics-kpis">{[['Completed orders',number(sum('completed_count'))],['Simulated completed revenue',peso(sum('completed_revenue'))],['Simulated POS revenue',peso(sum('pos_revenue'))],['Simulated online revenue',peso(sum('online_revenue'))]].map(([label,value])=><article className="stat-card" key={label}><div className="label">{label}</div><div className="value">{value}</div></article>)}</section><p className="small muted">Not actual cash receipts, customer balances or inventory. Use Actual sales to view real operational results.</p></section><DemoManagerInsights rows={rows}/></>;
+}
