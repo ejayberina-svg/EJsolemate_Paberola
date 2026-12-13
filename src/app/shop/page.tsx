@@ -7,6 +7,8 @@ import {ROLE} from '@/lib/roles';
 import {createClient} from '@/lib/supabase/server';
 import ShopProductCard from './product-card';
 import ThemeToggle from '@/components/theme-toggle';
+import BannerMedia from '@/components/banner-media';
+import {parseBanner,isPublishable,IMAGE_BUCKET,VIDEO_BUCKET} from '@/lib/banner';
 
 async function addToCart(formData:FormData){
  'use server';await requireRoles([ROLE.CUSTOMER]);
@@ -40,6 +42,10 @@ export default async function ShopPage(){
  const {data:account}=user?await db.from('profiles').select('role_id').eq('user_id',user.id).maybeSingle():{data:null};
  const isCustomer=account?.role_id==='ROL-006';
  const imageRows=(images||[]).map(im=>({...im,url:db.storage.from('product-images').getPublicUrl(im.storage_path).data.publicUrl}));
+ const {data:bannerRow}=await db.from('solemate_banners').select('config').eq('org_id','ORG-002').eq('slot','published').maybeSingle();
+ const published=parseBanner(bannerRow?.config);
+ const banner=published?.active&&isPublishable(published)?published:null;
+ const mediaUrl=(bucket:string,path:string)=>path?db.storage.from(bucket).getPublicUrl(path).data.publicUrl:'';
  const activeIds=new Set((products||[]).map(p=>p.id));
  const heroImage=imageRows.find(im=>im.is_primary&&activeIds.has(im.product_id))??imageRows.find(im=>activeIds.has(im.product_id));
 
@@ -55,7 +61,7 @@ export default async function ShopPage(){
   )}
   <Link className="btn" href={user?(isCustomer?'/app/cart':'/app'):'/login'}>{user&&!isCustomer?'Dashboard':'My Cart'}</Link>
  </nav></header>
- <section className="shop-hero" aria-label="SOLEMATE featured footwear"><div className="shop-hero-copy"><p className="small">PABEROLA STEPS · FOOTWEAR</p><h1>Every Step. Every Style.</h1><p>Find your next pair. Explore footwear for everyday comfort and personal style.</p>{products?.length?<a className="btn" href="#catalog">Shop footwear</a>:null}</div><div className="shop-hero-visual">{heroImage?<img src={heroImage.url} alt={heroImage.alt_text||products?.find(p=>p.id===heroImage.product_id)?.name||"Featured SOLEMATE footwear"} fetchPriority="high"/>:<span>SOLEMATE by PABEROLA</span>}</div></section>
+ <section className="shop-hero" aria-label="SOLEMATE featured footwear"><div className="shop-hero-copy"><p className="small">PABEROLA STEPS · FOOTWEAR</p><h1>{banner?.headline||'Every Step. Every Style.'}</h1><p>{banner?banner.description:'Find your next pair. Explore footwear for everyday comfort and personal style.'}</p>{products?.length&&(!banner||banner.cta)?<a className="btn" href="#catalog">{banner?.cta||'Shop footwear'}</a>:null}</div><div className="shop-hero-visual">{banner?<BannerMedia key={JSON.stringify(banner)} mode={banner.mode} images={banner.images.map(p=>mediaUrl(IMAGE_BUCKET,p))} video={mediaUrl(VIDEO_BUCKET,banner.video)} poster={mediaUrl(IMAGE_BUCKET,banner.poster)} label={banner.headline||'SOLEMATE advertising'}/>:heroImage?<img src={heroImage.url} alt={heroImage.alt_text||products?.find(p=>p.id===heroImage.product_id)?.name||"Featured SOLEMATE footwear"} fetchPriority="high"/>:<span>SOLEMATE by PABEROLA</span>}</div></section>
  {error?<p className="error">{error.message}</p>:!products?.length?<div className="empty">The catalog is being prepared. Please check back soon.</div>:<section id="catalog" className="shop-grid">{products.map(p=>{
   const ps=(sizes||[]).filter(s=>s.product_id===p.id);
   const pc=(colors||[]).filter(c=>c.product_id===p.id);
