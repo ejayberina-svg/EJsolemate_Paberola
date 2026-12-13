@@ -3,17 +3,20 @@ import {requireRoles} from '@/lib/auth';
 import {ROLE} from '@/lib/roles';
 import {createClient} from '@/lib/supabase/server';
 import {readAll,readOrderItems} from '@/lib/supabase/read-all';
+import OrderHistoryPreview from './order-history-preview';
 import OnlineOrdersDashboard from './online-orders-dashboard';
 
 export const dynamic='force-dynamic';
 
-export default async function OrdersPage(){
+export default async function OrdersPage({searchParams}:{searchParams:Promise<{dataset?:string;page?:string;channel?:string}>}){
  const {profile}=await requireRoles([ROLE.MANAGER,ROLE.STAFF,ROLE.CASHIER,ROLE.CUSTOMER]);
  const db=await createClient();
  const staff=profile.role_id===ROLE.STAFF;
  const manager=profile.role_id===ROLE.MANAGER;
  const cashier=profile.role_id===ROLE.CASHIER;
  const customer=profile.role_id===ROLE.CUSTOMER;
+ const params=await searchParams;
+ if(manager&&profile.org_id==='ORG-002'&&(params.dataset==='historical'||params.dataset==='combined'||params.dataset==='pos'))return <OrderHistoryPreview db={db} params={params}/>;
 
  const customerResult=customer?await db.from('customers').select('id').eq('user_id',profile.user_id).maybeSingle():null;
  const query=(from:number,to:number)=>{let q=db.from('orders').select('id,order_number,txn_id,receipt_no,source,channel,status,fulfillment_status,payment_status,payment_method,payment_reference,ewallet_provider,delivery_method,total,subtotal,discount,delivery_address,created_at,branch_id,customer_name,customer_phone,created_by,courier,tracking_number,order_status_history(new_status,note,created_at),payments(provider,wallet_provider,provider_reference,cash_received,change_given,status)').order('created_at',{ascending:false}).order('id').range(from,to);
@@ -55,5 +58,5 @@ export default async function OrdersPage(){
   branch_name:(branches||[]).find((b:any)=>b.branch_id===o.branch_id)?.branch_name||o.branch_id
  }));
  const completedSales=rows.filter((o:any)=>String(o.status).toLowerCase()==='completed').reduce((sum:number,o:any)=>sum+Number(o.total||0),0);
- return <>{manager&&<section className="panel" style={{marginBottom:16}}><p className="muted">Actual online orders are operational records. For the three-year synthetic order history, <Link href="/app/reports?history=orders#historical-records">open historical orders</Link>.</p></section>}{error?<p className="error">{error.message}</p>:<OnlineOrdersDashboard orders={rows} staff={staff} manager={manager} completedSales={completedSales}/>}</>;
+ return <>{manager&&<section className="panel" style={{marginBottom:16}}><p className="muted">Actual online orders are operational records. Synthetic history is read-only and never enters fulfillment.</p>{profile.org_id==='ORG-002'&&<nav style={{display:'flex',gap:8,flexWrap:'wrap'}}><Link className="btn" href="/app/orders?dataset=historical">Historical orders</Link><Link className="btn" href="/app/orders?dataset=combined">Combined records</Link><Link className="btn" href="/app/orders?dataset=pos">POS records</Link></nav>}</section>}{error?<p className="error">{error.message}</p>:<OnlineOrdersDashboard orders={rows} staff={staff} manager={manager} completedSales={completedSales}/>}</>;
 }
