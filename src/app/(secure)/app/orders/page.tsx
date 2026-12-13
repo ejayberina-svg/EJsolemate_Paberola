@@ -19,7 +19,7 @@ export default async function OrdersPage({searchParams}:{searchParams:Promise<{d
  if(manager&&profile.org_id==='ORG-002'&&params.dataset!=='fulfillment')return <OrderHistoryPreview db={db} params={params}/>;
 
  const customerResult=customer?await db.from('customers').select('id').eq('user_id',profile.user_id).maybeSingle():null;
- const query=(from:number,to:number)=>{let q=db.from('orders').select('id,order_number,txn_id,receipt_no,source,channel,status,fulfillment_status,payment_status,payment_method,payment_reference,ewallet_provider,delivery_method,total,subtotal,discount,delivery_address,created_at,branch_id,customer_name,customer_phone,created_by,courier,tracking_number,order_status_history(new_status,note,created_at),payments(provider,wallet_provider,provider_reference,cash_received,change_given,status)').order('created_at',{ascending:false}).order('id').range(from,to);
+ const query=(from:number,to:number)=>{let q=db.from('orders').select('id,order_number,txn_id,receipt_no,source,channel,status,fulfillment_status,payment_status,payment_method,payment_reference,ewallet_provider,delivery_method,total,subtotal,discount,delivery_address,created_at,branch_id,customer_name,customer_phone,created_by,courier,tracking_number,order_status_history(new_status,note,created_at),payments(provider,wallet_provider,provider_reference,cash_received,change_given,status)').eq('is_demo',false).order('created_at',{ascending:false}).order('id').range(from,to);
  if(staff)q=q.eq('branch_id',profile.branch_id||'__unassigned__').eq('source','online');
  else if(manager)q=q.eq('org_id',profile.org_id).eq('source','online');
  else if(cashier&&profile.branch_id)q=q.eq('branch_id',profile.branch_id).eq('source','pos');
