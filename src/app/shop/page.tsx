@@ -41,7 +41,7 @@ export default async function ShopPage(){
  const isCustomer=account?.role_id==='ROL-006';
  const imageRows=(images||[]).map(im=>({...im,url:db.storage.from('product-images').getPublicUrl(im.storage_path).data.publicUrl}));
 
- return <main className="shop-page"><header className="shop-header"><div className="brand">EJ<span>solemate</span></div><nav><ThemeToggle/>
+ return <main className="shop-page"><header className="shop-header"><div className="brand">SOLE<span>MATE</span> by PABEROLA</div><nav><ThemeToggle/>
   {user?(
    <form action={signOut} style={{display:'inline'}}>
     <button type="submit" style={{background:'none',border:0,padding:0,margin:0,font:'inherit',color:'inherit',cursor:'pointer',textDecoration:'inherit'}}>
@@ -53,12 +53,12 @@ export default async function ShopPage(){
   )}
   <Link className="btn" href={user?(isCustomer?'/app/cart':'/app'):'/login'}>{user&&!isCustomer?'Dashboard':'My Cart'}</Link>
  </nav></header>
- <section className="shop-hero"><p className="small">PABEROLA STEPS · FOOTWEAR</p><h1>Find your next pair.</h1><p>Everyday comfort. Store-ready style. Explore the footwear catalog.</p></section>
+ <section className="shop-hero"><p className="small">PABEROLA STEPS · FOOTWEAR</p><h1>Every Step. Every Style.</h1><p>Find your next pair. Explore footwear for everyday comfort and personal style.</p></section>
  {error?<p className="error">{error.message}</p>:!products?.length?<div className="empty">The catalog is being prepared. Please check back soon.</div>:<section className="shop-grid">{products.map(p=>{
   const ps=(sizes||[]).filter(s=>s.product_id===p.id);
   const pc=(colors||[]).filter(c=>c.product_id===p.id);
   const pi=imageRows.filter(im=>im.product_id===p.id);
   return <ShopProductCard key={p.id} product={p} sizes={ps} colorways={pc} images={pi} isCustomer={isCustomer} signedIn={Boolean(user)} action={addToCart}/>;
  })}</section>}
- <footer className="shop-footer">PABEROLA Steps · ORG-002 · Bacolod City</footer></main>;
+ <footer className="shop-footer">SOLEMATE by PABEROLA · Bacolod City</footer></main>;
 }
