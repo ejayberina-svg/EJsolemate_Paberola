@@ -9,3 +9,16 @@ export async function readAll<T=any>(query:(from:number,to:number)=>PromiseLike<
   if(!data||data.length<size)return {data:rows,error:null};
  }
 }
+
+// Page line items separately instead of relying on embedded relation limits.
+export async function readOrderItems(db:any,orderIds:string[]){
+ const byOrder=new Map<string,any[]>();
+ const unique=[...new Set(orderIds)];
+ for(let start=0;start<unique.length;start+=100){
+  const ids=unique.slice(start,start+100);
+  const {data,error}=await readAll<any>((from,to)=>db.from('order_items').select('id,order_id,product_name,color_name,size_label,quantity,unit_price,line_total,products(category)').in('order_id',ids).order('id').range(from,to));
+  if(error)return {byOrder:new Map<string,any[]>(),error};
+  for(const item of data){const rows=byOrder.get(item.order_id)||[];rows.push(item);byOrder.set(item.order_id,rows);}
+ }
+ return {byOrder,error:null};
+}
