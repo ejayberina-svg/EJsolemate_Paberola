@@ -1,1 +1,11 @@
-import type {Metadata} from 'next';import './globals.css';export const metadata:Metadata={title:'EJsolemate · PABEROLA Steps',description:'Footwear management and customer store for PABEROLA Steps.'};export default function RootLayout({children}:{children:React.ReactNode}){return <html lang="en"><body>{children}</body></html>;}
+import type { Metadata } from 'next';
+import './globals.css';
+
+export const metadata: Metadata = {
+  title: 'SOLEMATE by PABEROLA',
+  description: 'SOLEMATE by PABEROLA — Every Step. Every Style.',
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return <html lang="en"><body>{children}</body></html>;
+}
