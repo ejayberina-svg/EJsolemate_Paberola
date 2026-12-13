@@ -1,6 +1,7 @@
 import { revalidatePath } from 'next/cache';
 import { requireRoles } from '@/lib/auth';
 import { ROLE } from '@/lib/roles';
+import { readAll } from '@/lib/supabase/read-all';
 import { createClient } from '@/lib/supabase/server';
 
 type DirectoryUser = {
@@ -32,11 +33,11 @@ async function updateUserAccess(formData: FormData) {
   const status = String(formData.get('status') || '');
 
   if (!userId || !roleOptions.some(([id]) => id === roleId)) throw new Error('Choose a valid user and role.');
-  if (!['active', 'inactive'].includes(status)) throw new Error('Choose a valid account status.');
-  if (userId === profile.user_id && (roleId !== ROLE.MANAGER || status !== 'active')) {
+  if (!['Active', 'Inactive'].includes(status)) throw new Error('Choose a valid account status.');
+  if (userId === profile.user_id && (roleId !== ROLE.MANAGER || status !== 'Active')) {
     throw new Error('You cannot remove your own Manager access or deactivate your current account.');
   }
-  const branchId = ['ROL-003', 'ROL-004'].includes(roleId) ? branchValue : null;
+  const branchId = branchValue || null;
   if (['ROL-003', 'ROL-004'].includes(roleId) && !branchId) throw new Error('Staff and Cashier accounts require a branch.');
 
   const supabase = await createClient();
@@ -52,9 +53,15 @@ export const dynamic = 'force-dynamic';
 export default async function UsersPage() {
   const { profile } = await requireRoles([ROLE.MANAGER]);
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc('manager_user_directory');
-  const users = (data || []) as DirectoryUser[];
-  const { data: profileCodes } = await supabase.from('profiles').select('user_id,user_code');
+  const [{ data: users, error: directoryError }, { data: profileCodes, error: codesError }] = await Promise.all([
+    readAll<DirectoryUser>((from, to) => supabase.rpc('manager_user_directory').order('user_id').range(from, to)),
+    readAll((from, to) => supabase.from('profiles').select('user_id,user_code').eq('org_id', profile.org_id).order('user_id').range(from, to)),
+  ]);
+  const error = directoryError || codesError;
+  const projectUrl = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!);
+  const dashboardUrl = projectUrl.hostname.endsWith('.supabase.co')
+    ? 'https://supabase.com/dashboard/project/' + projectUrl.hostname.split('.')[0] + '/auth/users'
+    : null;
   const userCodeById = new Map((profileCodes || []).map((item) => [item.user_id, item.user_code]));
   const counts = roleOptions.map(([id, label]) => ({
     id, label, count: users.filter((user) => user.role_id === id).length,
@@ -118,7 +125,7 @@ export default async function UsersPage() {
                               <option value="BRN-005">Steps Branch 2</option>
                             </select>
                             <select name="status" defaultValue={user.status} aria-label="Status">
-                              <option value="active">Active</option><option value="inactive">Inactive</option>
+                              <option value="Active">Active</option><option value="Inactive">Inactive</option>
                             </select>
                             <button className="btn" type="submit">Save</button>
                           </form>
@@ -137,7 +144,7 @@ export default async function UsersPage() {
         <h2>Add a staff or supplier account</h2>
         <p className="muted">Create the login first under Supabase Dashboard → Authentication → Users. New public sign-ups automatically receive the Customer role. Once an account exists, it appears in this directory and a Manager can assign its correct role and branch.</p>
         <p className="small muted">Only assign Manager, Staff, Cashier, or Supplier access to trusted people. Never share passwords or service-role keys.</p>
-        <a className="btn" href="https://supabase.com/dashboard/project/uqqawbwipqxjdtrrijmp/auth/users" target="_blank" rel="noreferrer">Open Supabase Auth Users</a>
+        {dashboardUrl && <a className="btn" href={dashboardUrl} target="_blank" rel="noreferrer">Open Supabase Auth Users</a>}
       </section>
     </>
   );

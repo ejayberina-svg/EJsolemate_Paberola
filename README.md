@@ -54,3 +54,18 @@ Database RLS is the security boundary; hiding a navigation link is not authoriza
 
 ## Implementation status
 The authentication and protected-route foundation is deployed. POS posting, atomic inventory adjustments, online checkout, full CRUD forms, payment webhook verification, supplier delivery actions, email redirect allow-list setup, and end-to-end tests with real accounts remain before live store operations. The POS page intentionally does not record demo sales as real revenue.
+
+## ORG-002 transactional demo in local or staging
+
+Use an isolated Steps database with the operational migrations applied, both Steps branches, the original 18 products, and at least one active supplier. Apply the `steps_transactional_reporting` migration there, then run the opt-in seed and verification:
+
+```sh
+PGOPTIONS="-c paberola.allow_demo_seed=on" psql "$STEPS_STAGING_DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/seeds/steps_transactional_demo_2024_2026.sql
+psql "$STEPS_STAGING_DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/seeds/verify_steps_transactional_demo.sql
+```
+
+Point the local Next.js app at the same database's Supabase URL and publishable key. Dashboard and Reports query the transactional tables in Supabase. The 2024–2026 charts use Manila dates and Completed revenue. The all-time total also includes any Completed demo orders on that database. The seed covers January 2024 through December 13, 2026. It reuses existing supplier and product IDs and leaves authentication accounts and inventory quantities alone. For an empty staging copy, create test users through Supabase Auth and set their roles in Users & Access.
+
+The existing Hub reporting account and the database role `super_admin_reader` can read Steps' standard tables with organization-scoped RLS. The existing Hub RPC returns real order totals in `actual`, seeded order totals in `historical`, and the all-time totals from both in `combined_demonstration`. Revenue uses Completed orders. Use `is_demo` to identify seeded orders and purchase orders in direct reads.
+
+Some older historical migrations in this repository require a pre-existing `analytics_demo` schema. The transactional reporting migration and seed do not read that schema.
