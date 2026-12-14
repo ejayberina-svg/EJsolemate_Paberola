@@ -1,3 +1,5 @@
+import {Suspense} from 'react';
+import {CashierTransactions} from '../orders/branch-transactions';
 import {requireRoles} from '@/lib/auth';
 import {ROLE} from '@/lib/roles';
 import {createClient} from '@/lib/supabase/server';
@@ -24,5 +26,5 @@ export default async function PosPage(){
    size:r.product_sizes?.size_label||'—',price:Number(r.products?.retail_price||0),
    stock:Math.max(0,Number(r.quantity)-Number(r.reserved_qty||0))
   }));
- return <><div className="page-head"><div><h1>POS Terminal</h1><p className="muted">Cash or E-wallet sales for your assigned branch · {profile.branch_id}</p></div><span className="badge">Cashier only</span></div>{error?<p className="error">{error.message}</p>:<PosTerminal variants={variants}/>}</>;
+ return <><div className="page-head"><div><h1>POS Terminal</h1><p className="muted">Cash or E-wallet sales for your assigned branch · {profile.branch_id}</p></div><span className="badge">Cashier only</span></div>{error?<p className="error">{error.message}</p>:<PosTerminal variants={variants}/>}<Suspense fallback={<p role="status">Loading recent transactions…</p>}><CashierTransactions db={db} branch={profile.branch_id} recent/></Suspense></>;
 }

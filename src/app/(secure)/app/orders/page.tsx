@@ -1,3 +1,4 @@
+import {CashierTransactions, StaffOnlineOrders} from './branch-transactions';
 import Link from 'next/link';
 import {requireRoles} from '@/lib/auth';
 import {ROLE} from '@/lib/roles';
@@ -8,7 +9,7 @@ import OnlineOrdersDashboard from './online-orders-dashboard';
 
 export const dynamic='force-dynamic';
 
-export default async function OrdersPage({searchParams}:{searchParams:Promise<{dataset?:string;page?:string;channel?:string}>}){
+export default async function OrdersPage({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}){
  const {profile}=await requireRoles([ROLE.MANAGER,ROLE.STAFF,ROLE.CASHIER,ROLE.CUSTOMER]);
  const db=await createClient();
  const staff=profile.role_id===ROLE.STAFF;
@@ -16,13 +17,13 @@ export default async function OrdersPage({searchParams}:{searchParams:Promise<{d
  const cashier=profile.role_id===ROLE.CASHIER;
  const customer=profile.role_id===ROLE.CUSTOMER;
  const params=await searchParams;
+ if(staff)return <StaffOnlineOrders db={db} branch={profile.branch_id} params={params}/>;
+ if(cashier)return <CashierTransactions db={db} branch={profile.branch_id} params={params}/>;
  if(manager&&profile.org_id==='ORG-002'&&params.dataset!=='fulfillment')return <OrderHistoryPreview db={db} params={params}/>;
 
  const customerResult=customer?await db.from('customers').select('id').eq('user_id',profile.user_id).maybeSingle():null;
  const query=(from:number,to:number)=>{let q=db.from('orders').select('id,order_number,txn_id,receipt_no,source,channel,status,fulfillment_status,payment_status,payment_method,payment_reference,ewallet_provider,delivery_method,total,subtotal,discount,delivery_address,created_at,branch_id,customer_name,customer_phone,created_by,courier,tracking_number,order_status_history(new_status,note,created_at),payments(provider,wallet_provider,provider_reference,cash_received,change_given,status)').eq('is_demo',false).order('created_at',{ascending:false}).order('id').range(from,to);
- if(staff)q=q.eq('branch_id',profile.branch_id||'__unassigned__').eq('source','online');
- else if(manager)q=q.eq('org_id',profile.org_id).eq('source','online');
- else if(cashier&&profile.branch_id)q=q.eq('branch_id',profile.branch_id).eq('source','pos');
+ if(manager)q=q.eq('org_id',profile.org_id).eq('source','online');
  if(customer)q=q.eq('customer_id',customerResult?.data?.id||'00000000-0000-0000-0000-000000000000');
  return q;};
 
@@ -34,9 +35,9 @@ export default async function OrdersPage({searchParams}:{searchParams:Promise<{d
  const error=ordersError||itemsError||customerResult?.error;
  const data=(orderData||[]).map((o:any)=>({...o,order_items:byOrder.get(o.id)||[]}));
 
- if(customer||cashier){
+ if(customer){
   const rows=data||[];
-  return <><div className="page-head"><div><h1>{customer?'My Orders':'Sales History'}</h1><p className="muted">{customer?'Track reserved, fulfilled, delivered, and cancelled orders.':'Completed POS sales for your assigned branch.'}</p></div></div>
+  return <><div className="page-head"><div><h1>My Orders</h1><p className="muted">Track reserved, fulfilled, delivered, and cancelled orders.</p></div></div>
    {error?<p className="error">{error.message}</p>:!rows.length?<div className="panel"><div className="empty">No orders found.</div></div>:<section className="panel"><div className="table-wrap"><table><thead><tr><th>Order</th><th>Items</th><th>Channel</th><th>Order status</th><th>Fulfillment</th><th>Payment</th><th>Reference</th><th>Total</th><th>Date</th></tr></thead><tbody>
     {rows.map((o:any)=><tr key={o.id}>
      <td><strong>{o.order_number}</strong><div className="small muted">{o.customer_name||o.branch_id||'—'}</div></td>
@@ -58,5 +59,5 @@ export default async function OrdersPage({searchParams}:{searchParams:Promise<{d
   branch_name:(branches||[]).find((b:any)=>b.branch_id===o.branch_id)?.branch_name||o.branch_id
  }));
  const completedSales=rows.filter((o:any)=>String(o.status).toLowerCase()==='completed').reduce((sum:number,o:any)=>sum+Number(o.total||0),0);
- return <>{manager&&<section className="panel" style={{marginBottom:16}}><p className="muted">Manage online order fulfillment. Only actual orders can be changed.</p>{profile.org_id==='ORG-002'&&<Link className="btn" href="/app/orders">Back to order records</Link>}</section>}{error?<p className="error">{error.message}</p>:<OnlineOrdersDashboard orders={rows} staff={staff} manager={manager} completedSales={completedSales}/>}</>;
+ return <>{manager&&<section className="panel" style={{marginBottom:16}}><p className="muted">Manage online order fulfillment. Only actual orders can be changed.</p>{profile.org_id==='ORG-002'&&<Link className="btn" href="/app/orders">Back to order records</Link>}</section>}{error?<p className="error">{error.message}</p>:<OnlineOrdersDashboard orders={rows} staff={false} manager={manager} completedSales={completedSales}/>}</>;
 }
