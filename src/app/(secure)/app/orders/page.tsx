@@ -4,6 +4,7 @@ import {ROLE} from '@/lib/roles';
 import {createClient} from '@/lib/supabase/server';
 import {readAll,readOrderItems} from '@/lib/supabase/read-all';
 import OnlineOrdersDashboard from './online-orders-dashboard';
+import CustomerReceiptConfirm from './customer-receipt-confirm';
 
 export const dynamic='force-dynamic';
 
@@ -34,7 +35,7 @@ export default async function OrdersPage(){
  if(customer||cashier){
   const rows=data||[];
   return <><div className="page-head"><div><h1>{customer?'My Orders':'Sales History'}</h1><p className="muted">{customer?'Track reserved, fulfilled, delivered, and cancelled orders.':'Completed POS sales for your assigned branch.'}</p></div></div>
-   {error?<p className="error">{error.message}</p>:!rows.length?<div className="panel"><div className="empty">No orders found.</div></div>:<section className="panel"><div className="table-wrap"><table><thead><tr><th>Order</th><th>Items</th><th>Channel</th><th>Order status</th><th>Fulfillment</th><th>Payment</th><th>Reference</th><th>Total</th><th>Date</th></tr></thead><tbody>
+   {error?<p className="error">{error.message}</p>:!rows.length?<div className="panel"><div className="empty">No orders found.</div></div>:<section className="panel"><div className="table-wrap"><table><thead><tr><th>Order</th><th>Items</th><th>Channel</th><th>Order status</th><th>Fulfillment</th><th>Payment</th><th>Reference</th><th>Total</th><th>Date</th><th>Receipt</th></tr></thead><tbody>
     {rows.map((o:any)=><tr key={o.id}>
      <td><strong>{o.order_number}</strong><div className="small muted">{o.customer_name||o.branch_id||'—'}</div></td>
      <td>{(o.order_items||[]).map((i:any,n:number)=><div key={n}>{i.product_name} · {i.color_name||''} {i.size_label} × {i.quantity}</div>)}</td>
@@ -45,6 +46,7 @@ export default async function OrdersPage(){
      <td><span className="small">{o.payment_reference||'—'}</span></td>
      <td>₱{Number(o.total).toLocaleString('en-PH',{minimumFractionDigits:2})}</td>
      <td>{new Date(o.created_at).toLocaleString('en-PH',{timeZone:'Asia/Manila'})}</td>
+     <td><CustomerReceiptConfirm orderId={o.id} deliveryMethod={o.delivery_method} fulfillmentStatus={o.fulfillment_status}/></td>
     </tr>)}
    </tbody></table></div></section>}
   </>;
