@@ -32,7 +32,7 @@ begin
      or lower(coalesce(v_order.fulfillment_status, '')) = 'cancelled' then
     raise exception 'Cancelled orders cannot be confirmed as received';
   end if;
-  if v_order.delivery_method not in ('Delivery', 'Pickup') then
+  if coalesce(v_order.delivery_method, '') not in ('Delivery', 'Pickup') then
     raise exception 'This order does not support customer receipt confirmation';
   end if;
 
@@ -89,7 +89,6 @@ as $function$
 $function$;
 
 revoke all on function private.customer_confirm_order_received(uuid) from public, anon;
-grant usage on schema private to authenticated;
 grant execute on function private.customer_confirm_order_received(uuid) to authenticated;
 revoke all on function public.customer_confirm_order_received(uuid) from public, anon;
 grant execute on function public.customer_confirm_order_received(uuid) to authenticated;
